@@ -156,6 +156,18 @@ public interface ProcurementService {
      */
     LowStockReorderResult generateLowStockPurchaseOrders();
 
+    // ---------- UC6 Rate vendor performance by on-time delivery ----------
+
+    /** Ratings of all vendors, ordered by vendor id (see {@link VendorRating} for the rules). */
+    List<VendorRating> rateVendors();
+
+    /**
+     * Rating of one vendor.
+     *
+     * @throws IllegalArgumentException unknown vendor
+     */
+    VendorRating rateVendor(String vendorId);
+
     // ---------- Vendors and supplier price list ----------
 
     /** Supplier price list: which vendor sells which product, price and lead time. Ordered by vendor, product. */

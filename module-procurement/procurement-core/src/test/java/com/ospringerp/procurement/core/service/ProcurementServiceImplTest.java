@@ -28,6 +28,7 @@ import com.ospringerp.procurement.api.PurchaseOrderItem;
 import com.ospringerp.procurement.api.PurchaseOrderStatus;
 import com.ospringerp.procurement.api.PurchaseRequisition;
 import com.ospringerp.procurement.api.RequisitionStatus;
+import com.ospringerp.procurement.api.VendorRating;
 import com.ospringerp.procurement.core.repository.InMemoryPurchaseOrderRepository;
 import com.ospringerp.procurement.core.repository.InMemoryRequisitionRepository;
 import com.ospringerp.procurement.core.repository.InMemorySupplierPriceRepository;
@@ -58,16 +59,25 @@ class ProcurementServiceImplTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 14);
 
     private ProcurementServiceImpl service;
+    private InMemoryPurchaseOrderRepository purchaseOrders;
+    private InMemoryVendorRepository vendors;
+    private InMemoryRequisitionRepository requisitions;
+    private InMemorySupplierPriceRepository supplierPrices;
 
     @BeforeEach
     void setUp() {
-        InMemoryPurchaseOrderRepository purchaseOrders = new InMemoryPurchaseOrderRepository();
-        InMemoryVendorRepository vendors = new InMemoryVendorRepository();
-        InMemoryRequisitionRepository requisitions = new InMemoryRequisitionRepository();
-        InMemorySupplierPriceRepository supplierPrices = new InMemorySupplierPriceRepository();
+        purchaseOrders = new InMemoryPurchaseOrderRepository();
+        vendors = new InMemoryVendorRepository();
+        requisitions = new InMemoryRequisitionRepository();
+        supplierPrices = new InMemorySupplierPriceRepository();
         ProcurementSeedData.load(purchaseOrders, vendors, requisitions, supplierPrices);
-        Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
-        service = new ProcurementServiceImpl(purchaseOrders, vendors, requisitions, supplierPrices,
+        service = serviceOn(TODAY);
+    }
+
+    /** A service over the same repositories whose "today" is {@code day}. */
+    private ProcurementServiceImpl serviceOn(LocalDate day) {
+        Clock clock = Clock.fixed(day.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
+        return new ProcurementServiceImpl(purchaseOrders, vendors, requisitions, supplierPrices,
                 inventoryService, invoicingService, clock);
 
     }
@@ -521,5 +531,66 @@ class ProcurementServiceImplTest {
 
         assertTrue(result.createdOrders().isEmpty());
         assertTrue(result.skippedProducts().isEmpty());
+    }
+
+    // ---------- UC6 Rate vendor performance by on-time delivery ----------
+
+    @Test
+    @DisplayName("TC-PRO-32 seed ratings: V-001 2/2 on time (A), V-002 1/2 and 2.0 days late on average (C), V-003 not rated")
+    void seedRatings() {
+        List<VendorRating> ratings = service.rateVendors();
+
+        assertEquals(3, ratings.size());
+        VendorRating v001 = ratings.get(0);
+        assertEquals(2, v001.receivedOrders());
+        assertEquals(100, v001.onTimePercent());
+        assertEquals("A - Excellent", v001.grade());
+
+        VendorRating v002 = ratings.get(1);
+        assertEquals(1, v002.onTimeOrders());
+        assertEquals(50, v002.onTimePercent());
+        assertEquals(2.0, v002.averageDaysLate(), 0.001, "PO-004 4 days late, PO-006 on time");
+        assertEquals("C - Fair", v002.grade());
+
+        assertEquals("Not rated", ratings.get(2).grade());
+        assertEquals(0, ratings.get(2).receivedOrders());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-33 receiving on time improves the rating: V-003 becomes A after PO-005 arrives early")
+    void ratingUpdatesAfterReceipt() {
+        service.receiveAllGoods("PO-005"); // expected 2026-12-16, received 2026-12-14
+
+        VendorRating v003 = service.rateVendor("V-003");
+        assertEquals(1, v003.receivedOrders());
+        assertEquals(1, v003.onTimeOrders());
+        assertEquals("A - Excellent", v003.grade());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-34 late delivery: overdue open PO counted; receiving it late lowers the rating")
+    void lateDelivery() {
+        ProcurementServiceImpl fourDaysAfterDue = serviceOn(LocalDate.of(2026, 12, 20)); // PO-005 due 12-16
+        assertEquals(1, fourDaysAfterDue.rateVendor("V-003").overdueOpenOrders());
+
+        fourDaysAfterDue.receiveAllGoods("PO-005");
+
+        VendorRating v003 = fourDaysAfterDue.rateVendor("V-003");
+        assertEquals(0, v003.overdueOpenOrders());
+        assertEquals(0, v003.onTimeOrders());
+        assertEquals(4.0, v003.averageDaysLate(), 0.001);
+        assertEquals("D - Poor", v003.grade());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-35 grade boundaries (90/75/50%) and unknown vendor")
+    void gradeBoundaries() {
+        assertEquals("A - Excellent", ProcurementServiceImpl.grade(10, 9));
+        assertEquals("B - Good", ProcurementServiceImpl.grade(10, 8));
+        assertEquals("B - Good", ProcurementServiceImpl.grade(4, 3));
+        assertEquals("C - Fair", ProcurementServiceImpl.grade(2, 1));
+        assertEquals("D - Poor", ProcurementServiceImpl.grade(3, 1));
+        assertEquals("Not rated", ProcurementServiceImpl.grade(0, 0));
+        assertThrows(IllegalArgumentException.class, () -> service.rateVendor("V-999"));
     }
 }

@@ -8,7 +8,9 @@ import com.ospringerp.procurement.api.PurchaseOrderLine;
 import com.ospringerp.procurement.api.PurchaseRequisition;
 import com.ospringerp.procurement.api.SupplierPrice;
 import com.ospringerp.procurement.api.Vendor;
+import com.ospringerp.procurement.api.VendorRating;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -86,6 +88,19 @@ public final class ProcurementView {
             result.skippedProducts().forEach(line -> sb.append("  - ").append(line).append('\n'));
         }
         return sb.toString();
+    }
+
+    /** Vendor performance table (on-time delivery). */
+    public static String vendorRatings(List<VendorRating> ratings) {
+        ConsoleTable table = new ConsoleTable("Vendor", "Received POs", "On Time", "On-Time %", "Avg Days Late",
+                "Overdue Open POs", "Rating");
+        for (VendorRating r : ratings) {
+            table.addRow(r.vendorId() + " " + r.vendorName(), r.receivedOrders(), r.onTimeOrders(),
+                    r.receivedOrders() == 0 ? "-" : r.onTimePercent() + "%",
+                    String.format(Locale.ROOT, "%.1f", r.averageDaysLate()), r.overdueOpenOrders(), r.grade());
+        }
+        return "Vendor performance (on-time delivery)\n" + table.render()
+                + "Rating: A >= 90% on time, B >= 75%, C >= 50%, D below 50%.\n";
     }
 
     /** Vendors, followed by the supplier price list. */

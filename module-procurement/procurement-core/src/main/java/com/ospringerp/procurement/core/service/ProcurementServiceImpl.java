@@ -15,12 +15,14 @@ import com.ospringerp.procurement.api.PurchaseRequisition;
 import com.ospringerp.procurement.api.RequisitionStatus;
 import com.ospringerp.procurement.api.SupplierPrice;
 import com.ospringerp.procurement.api.Vendor;
+import com.ospringerp.procurement.api.VendorRating;
 import com.ospringerp.procurement.core.repository.PurchaseOrderRepository;
 import com.ospringerp.procurement.core.repository.RequisitionRepository;
 import com.ospringerp.procurement.core.repository.SupplierPriceRepository;
 import com.ospringerp.procurement.core.repository.VendorRepository;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -355,6 +357,55 @@ public class ProcurementServiceImpl implements ProcurementService {
                 .min(Comparator.comparing(SupplierPrice::unitPrice)
                         .thenComparingInt(SupplierPrice::leadTimeDays)
                         .thenComparing(SupplierPrice::vendorId));
+    }
+
+    // ---------- UC6 Rate vendor performance by on-time delivery ----------
+
+    @Override
+    public List<VendorRating> rateVendors() {
+        return vendorRepository.findAll().stream().map(this::rate).toList();
+    }
+
+    @Override
+    public VendorRating rateVendor(String vendorId) {
+        return rate(vendorRepository.findById(vendorId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown vendor: " + vendorId)));
+    }
+
+    private VendorRating rate(Vendor vendor) {
+        LocalDate today = today();
+        List<PurchaseOrder> orders = purchaseOrderRepository.findAll().stream()
+                .filter(po -> po.vendorId().equals(vendor.id()))
+                .toList();
+        List<PurchaseOrder> received = orders.stream().filter(po -> po.receivedDate() != null).toList();
+        int onTime = (int) received.stream().filter(PurchaseOrder::isOnTime).count();
+        double averageDaysLate = received.stream()
+                .mapToLong(po -> Math.max(0, ChronoUnit.DAYS.between(po.expectedDate(), po.receivedDate())))
+                .average()
+                .orElse(0);
+        int overdue = (int) orders.stream()
+                .filter(po -> po.status() == PurchaseOrderStatus.CONFIRMED
+                        || po.status() == PurchaseOrderStatus.PARTIALLY_RECEIVED)
+                .filter(po -> po.expectedDate().isBefore(today))
+                .count();
+        return new VendorRating(vendor.id(), vendor.name(), received.size(), onTime, averageDaysLate, overdue,
+                grade(received.size(), onTime));
+    }
+
+    /** Grade from the on-time percentage: A &ge; 90, B &ge; 75, C &ge; 50, else D; "Not rated" without history. */
+    static String grade(int receivedOrders, int onTimeOrders) {
+        if (receivedOrders == 0) {
+            return "Not rated";
+        }
+        double percent = onTimeOrders * 100.0 / receivedOrders;
+        if (percent >= 90) {
+            return "A - Excellent";
+        } else if (percent >= 75) {
+            return "B - Good";
+        } else if (percent >= 50) {
+            return "C - Fair";
+        }
+        return "D - Poor";
     }
 
     // ---------- Vendors and supplier price list ----------
