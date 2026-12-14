@@ -26,4 +26,9 @@ public class InMemoryPurchaseOrderRepository implements PurchaseOrderRepository 
         store.put(entity.id(), entity);
         return entity;
     }
+
+    @Override
+    public void delete(String id) {
+        store.remove(id);
+    }
 }

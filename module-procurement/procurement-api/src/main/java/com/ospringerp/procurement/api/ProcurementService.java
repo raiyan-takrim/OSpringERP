@@ -23,8 +23,50 @@ import java.util.Optional;
  */
 public interface ProcurementService {
 
+    // ---------- UC1 Manage purchase orders ----------
+
     /** Lists all purchase orders, ordered by id. */
     List<PurchaseOrder> listPurchaseOrders();
+
+    /** One purchase order; empty if the id is unknown. */
+    Optional<PurchaseOrder> findPurchaseOrder(String purchaseOrderId);
+
+    /**
+     * Creates a DRAFT purchase order dated today. Unit prices come from the vendor's supplier price list,
+     * and the expected date is today plus the longest lead time of its lines.
+     *
+     * @throws IllegalArgumentException unknown vendor or product, no items, the same product twice,
+     *                                  or a product the vendor does not supply
+     */
+    PurchaseOrder createPurchaseOrder(String vendorId, List<PurchaseOrderItem> items);
+
+    /**
+     * Edits a DRAFT purchase order: sets the quantity of a product (adds the line if it is new, removes it if
+     * {@code qty} is 0). Prices and expected date are recalculated.
+     *
+     * @throws IllegalArgumentException unknown PO or product, negative qty, product not supplied by the vendor,
+     *                                  or removing the last line
+     * @throws IllegalStateException    the PO is not DRAFT
+     */
+    PurchaseOrder setLineQuantity(String purchaseOrderId, String productId, int qty);
+
+    /**
+     * Deletes a DRAFT purchase order that was not created from a requisition.
+     *
+     * @throws IllegalArgumentException unknown PO
+     * @throws IllegalStateException    not DRAFT, or created from a requisition (cancel it instead)
+     */
+    void deletePurchaseOrder(String purchaseOrderId);
+
+    /**
+     * Cancels a DRAFT or CONFIRMED purchase order before any goods were received.
+     *
+     * @throws IllegalArgumentException unknown PO
+     * @throws IllegalStateException    any other status
+     */
+    PurchaseOrder cancelPurchaseOrder(String purchaseOrderId);
+
+    // ---------- Vendors and supplier price list ----------
 
     /** Supplier price list: which vendor sells which product, price and lead time. Ordered by vendor, product. */
     List<SupplierPrice> listSupplierPrices();

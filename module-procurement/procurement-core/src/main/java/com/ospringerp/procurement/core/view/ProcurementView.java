@@ -2,6 +2,7 @@ package com.ospringerp.procurement.core.view;
 
 import com.ospringerp.common.ConsoleTable;
 import com.ospringerp.procurement.api.PurchaseOrder;
+import com.ospringerp.procurement.api.PurchaseOrderLine;
 import com.ospringerp.procurement.api.SupplierPrice;
 import com.ospringerp.procurement.api.Vendor;
 import java.util.List;
@@ -22,6 +23,29 @@ public final class ProcurementView {
                     po.status(), po.total());
         }
         return "Purchase orders\n" + table.render();
+    }
+
+    /** Header and lines of one purchase order. */
+    public static String detail(PurchaseOrder po, List<Vendor> vendors) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Purchase order ").append(po.id()).append(" [").append(po.status()).append("]\n");
+        sb.append("Vendor:   ").append(vendorLabel(po.vendorId(), vendorNames(vendors))).append('\n');
+        sb.append("Ordered:  ").append(po.orderDate()).append("   Expected: ").append(po.expectedDate());
+        if (po.receivedDate() != null) {
+            sb.append("   Received: ").append(po.receivedDate());
+        }
+        sb.append('\n');
+        if (po.requisitionId() != null) {
+            sb.append("From requisition: ").append(po.requisitionId()).append('\n');
+        }
+        ConsoleTable table = new ConsoleTable("Product", "Name", "Ordered", "Received", "Unit Price", "Line Total");
+        for (PurchaseOrderLine line : po.lines()) {
+            table.addRow(line.productId(), line.productName(), line.qtyOrdered(), line.qtyReceived(),
+                    line.unitPrice(), line.lineTotal());
+        }
+        sb.append(table.render());
+        sb.append("Total: ").append(po.total()).append('\n');
+        return sb.toString();
     }
 
     /** Vendors, followed by the supplier price list. */

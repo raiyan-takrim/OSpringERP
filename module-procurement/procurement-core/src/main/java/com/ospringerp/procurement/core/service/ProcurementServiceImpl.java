@@ -1,18 +1,28 @@
 package com.ospringerp.procurement.core.service;
 
+import com.ospringerp.common.IdGenerator;
 import com.ospringerp.inventory.api.InventoryService;
+import com.ospringerp.inventory.api.Product;
 import com.ospringerp.invoicing.api.InvoicingService;
 import com.ospringerp.procurement.api.ProcurementService;
 import com.ospringerp.procurement.api.PurchaseOrder;
+import com.ospringerp.procurement.api.PurchaseOrderItem;
+import com.ospringerp.procurement.api.PurchaseOrderLine;
+import com.ospringerp.procurement.api.PurchaseOrderStatus;
 import com.ospringerp.procurement.api.SupplierPrice;
 import com.ospringerp.procurement.api.Vendor;
 import com.ospringerp.procurement.core.repository.PurchaseOrderRepository;
 import com.ospringerp.procurement.core.repository.RequisitionRepository;
 import com.ospringerp.procurement.core.repository.SupplierPriceRepository;
 import com.ospringerp.procurement.core.repository.VendorRepository;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Procurement business logic. Plain Java: dependencies arrive through the constructor.
@@ -25,27 +35,111 @@ public class ProcurementServiceImpl implements ProcurementService {
     @SuppressWarnings("unused") // used by the requisition use case
     private final RequisitionRepository requisitionRepository;
     private final SupplierPriceRepository supplierPriceRepository;
-    @SuppressWarnings("unused") // used by: receive goods (receiveStock), draft POs for low stock (lowStockProducts)
     private final InventoryService inventoryService;
     @SuppressWarnings("unused") // used by: create vendor bill from purchase order (createVendorBill)
     private final InvoicingService invoicingService;
+    private final Clock clock;
+    private final IdGenerator purchaseOrderIds;
 
     public ProcurementServiceImpl(PurchaseOrderRepository purchaseOrderRepository, VendorRepository vendorRepository,
                                   RequisitionRepository requisitionRepository,
                                   SupplierPriceRepository supplierPriceRepository,
                                   InventoryService inventoryService, InvoicingService invoicingService) {
+        this(purchaseOrderRepository, vendorRepository, requisitionRepository, supplierPriceRepository,
+                inventoryService, invoicingService, Clock.systemDefaultZone());
+    }
+
+    /** With an explicit clock, so tests can fix "today". */
+    public ProcurementServiceImpl(PurchaseOrderRepository purchaseOrderRepository, VendorRepository vendorRepository,
+                                  RequisitionRepository requisitionRepository,
+                                  SupplierPriceRepository supplierPriceRepository,
+                                  InventoryService inventoryService, InvoicingService invoicingService,
+                                  Clock clock) {
         this.purchaseOrderRepository = Objects.requireNonNull(purchaseOrderRepository, "purchaseOrderRepository");
         this.vendorRepository = Objects.requireNonNull(vendorRepository, "vendorRepository");
         this.requisitionRepository = Objects.requireNonNull(requisitionRepository, "requisitionRepository");
         this.supplierPriceRepository = Objects.requireNonNull(supplierPriceRepository, "supplierPriceRepository");
         this.inventoryService = Objects.requireNonNull(inventoryService, "inventoryService");
         this.invoicingService = Objects.requireNonNull(invoicingService, "invoicingService");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.purchaseOrderIds = new IdGenerator("PO",
+                lastNumber(purchaseOrderRepository.findAll().stream().map(PurchaseOrder::id).toList()));
     }
+
+    // ---------- UC1 Manage purchase orders ----------
 
     @Override
     public List<PurchaseOrder> listPurchaseOrders() {
         return purchaseOrderRepository.findAll();
     }
+
+    @Override
+    public Optional<PurchaseOrder> findPurchaseOrder(String purchaseOrderId) {
+        return purchaseOrderRepository.findById(purchaseOrderId);
+    }
+
+    @Override
+    public PurchaseOrder createPurchaseOrder(String vendorId, List<PurchaseOrderItem> items) {
+        return purchaseOrderRepository.save(newDraftPurchaseOrder(vendorId, items, null));
+    }
+
+    @Override
+    public PurchaseOrder setLineQuantity(String purchaseOrderId, String productId, int qty) {
+        PurchaseOrder po = requirePurchaseOrder(purchaseOrderId);
+        requireStatus(po, PurchaseOrderStatus.DRAFT, "edited");
+        if (qty < 0) {
+            throw new IllegalArgumentException("Quantity must not be negative");
+        }
+        List<PurchaseOrderItem> items = new ArrayList<>();
+        boolean found = false;
+        for (PurchaseOrderLine line : po.lines()) {
+            if (line.productId().equals(productId)) {
+                found = true;
+                if (qty > 0) {
+                    items.add(new PurchaseOrderItem(productId, qty));
+                }
+            } else {
+                items.add(new PurchaseOrderItem(line.productId(), line.qtyOrdered()));
+            }
+        }
+        if (!found) {
+            if (qty == 0) {
+                throw new IllegalArgumentException(purchaseOrderId + " has no line for " + productId);
+            }
+            items.add(new PurchaseOrderItem(productId, qty));
+        }
+        if (items.isEmpty()) {
+            throw new IllegalArgumentException("Cannot remove the last line: delete or cancel the purchase order instead");
+        }
+        List<PurchaseOrderLine> lines = buildLines(po.vendorId(), items);
+        PurchaseOrder updated = new PurchaseOrder(po.id(), po.vendorId(), po.orderDate(),
+                po.orderDate().plusDays(longestLeadTime(po.vendorId(), items)), po.status(), lines,
+                po.receivedDate(), po.requisitionId());
+        return purchaseOrderRepository.save(updated);
+    }
+
+    @Override
+    public void deletePurchaseOrder(String purchaseOrderId) {
+        PurchaseOrder po = requirePurchaseOrder(purchaseOrderId);
+        requireStatus(po, PurchaseOrderStatus.DRAFT, "deleted");
+        if (po.requisitionId() != null) {
+            throw new IllegalStateException(purchaseOrderId + " was created from requisition " + po.requisitionId()
+                    + ": cancel it instead, so the requisition keeps its history");
+        }
+        purchaseOrderRepository.delete(purchaseOrderId);
+    }
+
+    @Override
+    public PurchaseOrder cancelPurchaseOrder(String purchaseOrderId) {
+        PurchaseOrder po = requirePurchaseOrder(purchaseOrderId);
+        if (po.status() != PurchaseOrderStatus.DRAFT && po.status() != PurchaseOrderStatus.CONFIRMED) {
+            throw new IllegalStateException(purchaseOrderId + " is " + po.status()
+                    + ": only DRAFT or CONFIRMED purchase orders can be cancelled");
+        }
+        return purchaseOrderRepository.save(po.withStatus(PurchaseOrderStatus.CANCELLED));
+    }
+
+    // ---------- Vendors and supplier price list ----------
 
     @Override
     public List<SupplierPrice> listSupplierPrices() {
@@ -60,5 +154,75 @@ public class ProcurementServiceImpl implements ProcurementService {
     @Override
     public Optional<Vendor> findVendor(String vendorId) {
         return vendorRepository.findById(vendorId);
+    }
+
+    // ---------- helpers ----------
+
+    private LocalDate today() {
+        return LocalDate.now(clock);
+    }
+
+    /** Builds (but does not save) a new DRAFT purchase order dated today. */
+    private PurchaseOrder newDraftPurchaseOrder(String vendorId, List<PurchaseOrderItem> items, String requisitionId) {
+        if (vendorRepository.findById(vendorId).isEmpty()) {
+            throw new IllegalArgumentException("Unknown vendor: " + vendorId);
+        }
+        if (items == null || items.isEmpty()) {
+            throw new IllegalArgumentException("A purchase order needs at least one product");
+        }
+        List<PurchaseOrderLine> lines = buildLines(vendorId, items);
+        LocalDate today = today();
+        return new PurchaseOrder(purchaseOrderIds.next(), vendorId, today,
+                today.plusDays(longestLeadTime(vendorId, items)), PurchaseOrderStatus.DRAFT, lines, null,
+                requisitionId);
+    }
+
+    private List<PurchaseOrderLine> buildLines(String vendorId, List<PurchaseOrderItem> items) {
+        Set<String> seen = new HashSet<>();
+        List<PurchaseOrderLine> lines = new ArrayList<>();
+        for (PurchaseOrderItem item : items) {
+            if (!seen.add(item.productId())) {
+                throw new IllegalArgumentException("Product " + item.productId() + " is listed twice");
+            }
+            Product product = inventoryService.findProduct(item.productId())
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown product: " + item.productId()));
+            SupplierPrice price = requirePrice(vendorId, item.productId());
+            lines.add(PurchaseOrderLine.of(product.id(), product.name(), item.qty(), price.unitPrice()));
+        }
+        return lines;
+    }
+
+    private int longestLeadTime(String vendorId, List<PurchaseOrderItem> items) {
+        return items.stream().mapToInt(item -> requirePrice(vendorId, item.productId()).leadTimeDays()).max().orElse(0);
+    }
+
+    private SupplierPrice requirePrice(String vendorId, String productId) {
+        return supplierPriceRepository.findByProduct(productId).stream()
+                .filter(p -> p.vendorId().equals(vendorId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Vendor " + vendorId + " does not supply " + productId + " (see the supplier price list)"));
+    }
+
+    private PurchaseOrder requirePurchaseOrder(String purchaseOrderId) {
+        return purchaseOrderRepository.findById(purchaseOrderId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown purchase order: " + purchaseOrderId));
+    }
+
+    private static void requireStatus(PurchaseOrder po, PurchaseOrderStatus expected, String action) {
+        if (po.status() != expected) {
+            throw new IllegalStateException(po.id() + " is " + po.status() + ": only " + expected
+                    + " purchase orders can be " + action);
+        }
+    }
+
+    /** Highest number used in ids like "PO-006" (6), or 0. */
+    static int lastNumber(List<String> ids) {
+        return ids.stream()
+                .map(id -> id.substring(id.lastIndexOf('-') + 1))
+                .filter(n -> n.chars().allMatch(Character::isDigit) && !n.isEmpty())
+                .mapToInt(Integer::parseInt)
+                .max()
+                .orElse(0);
     }
 }

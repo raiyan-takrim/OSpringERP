@@ -12,4 +12,7 @@ public interface PurchaseOrderRepository {
     Optional<PurchaseOrder> findById(String id);
 
     PurchaseOrder save(PurchaseOrder entity);
+
+    /** Removes the purchase order; does nothing if the id is unknown. */
+    void delete(String id);
 }
