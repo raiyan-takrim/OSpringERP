@@ -1,0 +1,31 @@
+name: build
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  build:
+    name: mvn clean install (Java 17)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      # Uses the Maven Wrapper so CI runs the same Maven version as every teammate.
+      # "sh" because the executable bit is lost when committing from Windows.
+      - name: Build and test
+        run: sh ./mvnw -B clean install
+
+      - name: Check that *-core never imports Spring or OSGi
+        run: |
+          if grep -rnE "import (static )?org\.(springframework|osgi)\." module-*/*-core/src; then
+            echo "::error::A -core module imports Spring or OSGi. Move that code to -spring or -osgi."
+            exit 1
+          fi

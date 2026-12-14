@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.ospringerp</groupId>
+    <artifactId>ospringerp-parent</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <packaging>pom</packaging>
+
+    <name>OSpringERP</name>
+    <description>WIF3006 CBSE Group 20 - one ERP system implemented in Spring Boot and OSGi (Apache Felix)</description>
+
+    <modules>
+        <module>erp-common</module>
+        <module>erp-osgi-support</module>
+        <module>module-sales</module>
+        <module>module-procurement</module>
+        <module>module-inventory</module>
+        <module>module-invoicing</module>
+        <module>module-accounting</module>
+        <module>erp-spring-app</module>
+        <module>erp-osgi-runtime</module>
+    </modules>
+
+    <properties>
+        <maven.compiler.release>17</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+        <!-- Frameworks -->
+        <spring-boot.version>3.5.16</spring-boot.version>
+        <felix.framework.version>8.1.0</felix.framework.version>
+        <gogo.runtime.version>1.2.0</gogo.runtime.version>
+        <gogo.shell.version>1.1.4</gogo.shell.version>
+        <gogo.command.version>1.1.2</gogo.command.version>
+        <osgi.core.version>8.0.0</osgi.core.version>
+
+        <!-- Plugins -->
+        <maven-bundle-plugin.version>6.2.0</maven-bundle-plugin.version>
+        <maven-compiler-plugin.version>3.14.1</maven-compiler-plugin.version>
+        <maven-surefire-plugin.version>3.5.4</maven-surefire-plugin.version>
+        <maven-jar-plugin.version>3.4.2</maven-jar-plugin.version>
+        <maven-dependency-plugin.version>3.8.1</maven-dependency-plugin.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Spring Boot BOM (imported, NOT used as parent). Also manages JUnit 5 + Mockito versions. -->
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring-boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- OSGi -->
+            <dependency>
+                <groupId>org.osgi</groupId>
+                <artifactId>osgi.core</artifactId>
+                <version>${osgi.core.version}</version>
+                <scope>provided</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.felix</groupId>
+                <artifactId>org.apache.felix.framework</artifactId>
+                <version>${felix.framework.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.felix</groupId>
+                <artifactId>org.apache.felix.gogo.runtime</artifactId>
+                <version>${gogo.runtime.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.felix</groupId>
+                <artifactId>org.apache.felix.gogo.shell</artifactId>
+                <version>${gogo.shell.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.felix</groupId>
+                <artifactId>org.apache.felix.gogo.command</artifactId>
+                <version>${gogo.command.version}</version>
+            </dependency>
+
+            <!-- Internal modules -->
+            <dependency><groupId>com.ospringerp</groupId><artifactId>erp-common</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.ospringerp</groupId><artifactId>erp-osgi-support</artifactId><version>${project.version}</version></dependency>
+
+            <dependency><groupId>com.ospringerp</groupId><artifactId>inventory-api</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.ospringerp</groupId><artifactId>inventory-core</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.ospringerp</groupId><artifactId>inventory-spring</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.ospringerp</groupId><artifactId>inventory-osgi</artifactId><version>${project.version}</version></dependency>
+
+            <dependency><groupId>com.ospringerp</groupId><artifactId>sales-api</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.ospringerp</groupId><artifactId>sales-core</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.ospringerp</groupId><artifactId>sales-spring</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.ospringerp</groupId><artifactId>sales-osgi</artifactId><version>${project.version}</version></dependency>
+
+            <dependency><groupId>com.ospringerp</groupId><artifactId>procurement-api</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.ospringerp</groupId><artifactId>procurement-core</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.ospringerp</groupId><artifactId>procurement-spring</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.ospringerp</groupId><artifactId>procurement-osgi</artifactId><version>${project.version}</version></dependency>
+
+            <dependency><groupId>com.ospringerp</groupId><artifactId>invoicing-api</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.ospringerp</groupId><artifactId>invoicing-core</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.ospringerp</groupId><artifactId>invoicing-spring</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.ospringerp</groupId><artifactId>invoicing-osgi</artifactId><version>${project.version}</version></dependency>
+
+            <dependency><groupId>com.ospringerp</groupId><artifactId>accounting-api</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.ospringerp</groupId><artifactId>accounting-core</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.ospringerp</groupId><artifactId>accounting-spring</artifactId><version>${project.version}</version></dependency>
+            <dependency><groupId>com.ospringerp</groupId><artifactId>accounting-osgi</artifactId><version>${project.version}</version></dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <!-- Every module gets JUnit 5 + Mockito for tests (versions from the Spring Boot BOM). -->
+    <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <!-- Pinned so Maven never resolves "latest" (reproducible builds, no warnings) -->
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-clean-plugin</artifactId><version>3.5.0</version></plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-resources-plugin</artifactId><version>3.5.0</version></plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-install-plugin</artifactId><version>3.2.0</version></plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-deploy-plugin</artifactId><version>3.2.0</version></plugin>
+                <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-site-plugin</artifactId><version>3.22.0</version></plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>${maven-compiler-plugin.version}</version>
+                    <configuration>
+                        <release>${maven.compiler.release}</release>
+                        <parameters>true</parameters>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>${maven-surefire-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <version>${maven-jar-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-dependency-plugin</artifactId>
+                    <version>${maven-dependency-plugin.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <version>${spring-boot.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
+        <plugins>
+            <!-- Mockito as a Java agent: avoids "self-attaching" warnings, which newer JDKs will turn into errors. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>dependency-paths-as-properties</id>
+                        <goals>
+                            <goal>properties</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+                </configuration>
+            </plugin>
+            <!-- Enables <packaging>bundle</packaging> in any module. Does nothing for jar modules. -->
+            <plugin>
+                <groupId>org.apache.felix</groupId>
+                <artifactId>maven-bundle-plugin</artifactId>
+                <version>${maven-bundle-plugin.version}</version>
+                <extensions>true</extensions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

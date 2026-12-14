@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.ospringerp</groupId>
+        <artifactId>ospringerp-parent</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>erp-spring-app</artifactId>
+    <name>Runtime 1 :: Spring Boot console app</name>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+
+        <!-- One line per module. Each -spring jar brings its @Configuration + menu. -->
+        <dependency><groupId>com.ospringerp</groupId><artifactId>sales-spring</artifactId></dependency>
+        <dependency><groupId>com.ospringerp</groupId><artifactId>procurement-spring</artifactId></dependency>
+        <dependency><groupId>com.ospringerp</groupId><artifactId>inventory-spring</artifactId></dependency>
+        <dependency><groupId>com.ospringerp</groupId><artifactId>invoicing-spring</artifactId></dependency>
+        <dependency><groupId>com.ospringerp</groupId><artifactId>accounting-spring</artifactId></dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>erp-spring-app</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <mainClass>com.ospringerp.app.ErpSpringApplication</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

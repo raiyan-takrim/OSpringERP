@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.ospringerp</groupId>
+        <artifactId>module-inventory</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>inventory-osgi</artifactId>
+    <packaging>bundle</packaging>
+    <name>Inventory :: OSGi bundle</name>
+    <description>Thin OSGi layer: embeds inventory-core privately, registers InventoryService + Gogo commands.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.ospringerp</groupId>
+            <artifactId>inventory-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.osgi</groupId>
+            <artifactId>osgi.core</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.felix</groupId>
+                <artifactId>maven-bundle-plugin</artifactId>
+                <configuration>
+                    <instructions>
+                        <Bundle-SymbolicName>com.ospringerp.inventory.osgi</Bundle-SymbolicName>
+                        <Bundle-Activator>com.ospringerp.inventory.osgi.InventoryActivator</Bundle-Activator>
+                        <!-- Core is copied INTO this bundle and hidden: encapsulation. -->
+                        <Private-Package>
+                            com.ospringerp.inventory.core.*,
+                            com.ospringerp.inventory.osgi
+                        </Private-Package>
+                        <!-- Nothing exported: other bundles only see inventory-api. -->
+                        <Export-Package>!*</Export-Package>
+                    </instructions>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

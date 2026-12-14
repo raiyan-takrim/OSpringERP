@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.ospringerp</groupId>
+        <artifactId>ospringerp-parent</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>erp-osgi-runtime</artifactId>
+    <name>Runtime 2 :: OSGi (embedded Apache Felix + Gogo)</name>
+
+    <!--
+      target/erp-osgi-runtime.jar  launcher (Main-Class: FelixLauncher)
+      target/lib/                  Felix framework (on the launcher's Class-Path)
+      target/bundle/               every bundle installed and started at boot
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>org.apache.felix</groupId>
+            <artifactId>org.apache.felix.framework</artifactId>
+        </dependency>
+
+        <!-- Bundles (copied to target/bundle, NOT on the launcher classpath) -->
+        <dependency><groupId>org.apache.felix</groupId><artifactId>org.apache.felix.gogo.runtime</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>org.apache.felix</groupId><artifactId>org.apache.felix.gogo.command</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>org.apache.felix</groupId><artifactId>org.apache.felix.gogo.shell</artifactId><scope>runtime</scope></dependency>
+
+        <dependency><groupId>com.ospringerp</groupId><artifactId>erp-common</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>com.ospringerp</groupId><artifactId>erp-osgi-support</artifactId><scope>runtime</scope></dependency>
+        <!-- One api + one osgi line per module -->
+        <dependency><groupId>com.ospringerp</groupId><artifactId>sales-api</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>com.ospringerp</groupId><artifactId>sales-osgi</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>com.ospringerp</groupId><artifactId>procurement-api</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>com.ospringerp</groupId><artifactId>procurement-osgi</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>com.ospringerp</groupId><artifactId>inventory-api</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>com.ospringerp</groupId><artifactId>inventory-osgi</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>com.ospringerp</groupId><artifactId>invoicing-api</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>com.ospringerp</groupId><artifactId>invoicing-osgi</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>com.ospringerp</groupId><artifactId>accounting-api</artifactId><scope>runtime</scope></dependency>
+        <dependency><groupId>com.ospringerp</groupId><artifactId>accounting-osgi</artifactId><scope>runtime</scope></dependency>
+    </dependencies>
+
+    <build>
+        <finalName>erp-osgi-runtime</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>copy-framework</id>
+                        <phase>package</phase>
+                        <goals><goal>copy-dependencies</goal></goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/lib</outputDirectory>
+                            <includeArtifactIds>org.apache.felix.framework</includeArtifactIds>
+                            <stripVersion>true</stripVersion>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>copy-bundles</id>
+                        <phase>package</phase>
+                        <goals><goal>copy-dependencies</goal></goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/bundle</outputDirectory>
+                            <includeScope>runtime</includeScope>
+                            <excludeScope>provided</excludeScope>
+                            <!-- only the bundles listed above; their -core jars are already embedded -->
+                            <excludeTransitive>true</excludeTransitive>
+                            <excludeArtifactIds>org.apache.felix.framework</excludeArtifactIds>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <mainClass>com.ospringerp.osgi.runtime.FelixLauncher</mainClass>
+                        </manifest>
+                        <manifestEntries>
+                            <Class-Path>lib/org.apache.felix.framework.jar</Class-Path>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

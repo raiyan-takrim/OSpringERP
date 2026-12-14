@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.ospringerp</groupId>
+        <artifactId>ospringerp-parent</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <!-- Owner: Goh Haw Yee. Aggregator for the Inventory & Warehouse Management module. -->
+    <artifactId>module-inventory</artifactId>
+    <packaging>pom</packaging>
+    <name>Inventory</name>
+
+    <modules>
+        <module>inventory-api</module>
+        <module>inventory-core</module>
+        <module>inventory-spring</module>
+        <module>inventory-osgi</module>
+    </modules>
+</project>

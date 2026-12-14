@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.ospringerp</groupId>
+        <artifactId>module-procurement</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>procurement-osgi</artifactId>
+    <packaging>bundle</packaging>
+    <name>Procurement :: OSGi bundle</name>
+    <description>Thin OSGi layer: embeds procurement-core privately, registers ProcurementService + Gogo commands.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.ospringerp</groupId>
+            <artifactId>procurement-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.osgi</groupId>
+            <artifactId>osgi.core</artifactId>
+        </dependency>
+        <!-- RequiredServices: start only when every module this one needs is available -->
+        <dependency>
+            <groupId>com.ospringerp</groupId>
+            <artifactId>erp-osgi-support</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.felix</groupId>
+                <artifactId>maven-bundle-plugin</artifactId>
+                <configuration>
+                    <instructions>
+                        <Bundle-SymbolicName>com.ospringerp.procurement.osgi</Bundle-SymbolicName>
+                        <Bundle-Activator>com.ospringerp.procurement.osgi.ProcurementActivator</Bundle-Activator>
+                        <!-- Core is copied INTO this bundle and hidden: encapsulation. -->
+                        <Private-Package>
+                            com.ospringerp.procurement.core.*,
+                            com.ospringerp.procurement.osgi
+                        </Private-Package>
+                        <!-- Nothing exported: other bundles only see procurement-api. -->
+                        <Export-Package>!*</Export-Package>
+                    </instructions>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

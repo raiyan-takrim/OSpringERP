@@ -1,0 +1,22 @@
+# Build output
+target/
+felix-cache/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+bin/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Maven wrapper: keep the properties, ignore any downloaded jar
+.mvn/wrapper/maven-wrapper.jar

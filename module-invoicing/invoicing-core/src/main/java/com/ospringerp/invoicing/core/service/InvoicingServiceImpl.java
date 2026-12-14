@@ -1,0 +1,96 @@
+package com.ospringerp.invoicing.core.service;
+
+import com.ospringerp.accounting.api.AccountingService;
+import com.ospringerp.common.IdGenerator;
+import com.ospringerp.common.Money;
+import com.ospringerp.invoicing.api.Invoice;
+import com.ospringerp.invoicing.api.InvoiceStatus;
+import com.ospringerp.invoicing.api.InvoiceType;
+import com.ospringerp.invoicing.api.InvoicingService;
+import com.ospringerp.invoicing.core.repository.InvoiceRepository;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * Invoicing business logic. Plain Java: dependencies arrive through the constructor.
+ * The contract methods below are working REFERENCE implementations, so Sales and Procurement can
+ * integrate today; the owner extends them (payment terms, validation, payments).
+ */
+public class InvoicingServiceImpl implements InvoicingService {
+
+    /** Default payment terms until the "Calculate due dates from payment terms" use case exists. */
+    static final int DEFAULT_PAYMENT_DAYS = 30;
+
+    private final InvoiceRepository repository;
+    /** Used by the owner's use cases: validate invoice and register payment post journal entries. */
+    @SuppressWarnings("unused")
+    private final AccountingService accountingService;
+    private final Clock clock;
+    private final IdGenerator invoiceIds;
+    private final IdGenerator billIds;
+
+    public InvoicingServiceImpl(InvoiceRepository repository, AccountingService accountingService) {
+        this(repository, accountingService, Clock.systemDefaultZone());
+    }
+
+    /** For tests: a fixed clock makes "today" predictable. */
+    public InvoicingServiceImpl(InvoiceRepository repository, AccountingService accountingService, Clock clock) {
+        this.repository = Objects.requireNonNull(repository, "repository");
+        this.accountingService = Objects.requireNonNull(accountingService, "accountingService");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.invoiceIds = new IdGenerator("INV", count(InvoiceType.CUSTOMER_INVOICE));
+        this.billIds = new IdGenerator("BILL", count(InvoiceType.VENDOR_BILL));
+    }
+
+    @Override
+    public List<Invoice> listInvoices() {
+        return repository.findAll();
+    }
+
+    @Override
+    public Invoice createCustomerInvoice(String salesOrderId, String customerId, String customerName, Money amount) {
+        return create(InvoiceType.CUSTOMER_INVOICE, invoiceIds, salesOrderId, customerId, customerName, amount);
+    }
+
+    @Override
+    public Invoice createVendorBill(String purchaseOrderId, String vendorId, String vendorName, Money amount) {
+        return create(InvoiceType.VENDOR_BILL, billIds, purchaseOrderId, vendorId, vendorName, amount);
+    }
+
+    @Override
+    public Optional<Invoice> findInvoiceBySource(String sourceDocumentId) {
+        return repository.findAll().stream()
+                .filter(i -> i.sourceDocumentId().equals(sourceDocumentId))
+                .filter(i -> i.status() != InvoiceStatus.CANCELLED)
+                .findFirst();
+    }
+
+    @Override
+    public Money outstandingAmount(String partnerId) {
+        return repository.findAll().stream()
+                .filter(i -> i.partnerId().equals(partnerId) && i.isOutstanding())
+                .map(Invoice::amountDue)
+                .reduce(Money.ZERO, Money::plus);
+    }
+
+    private synchronized Invoice create(InvoiceType type, IdGenerator ids, String sourceDocumentId,
+                                        String partnerId, String partnerName, Money amount) {
+        if (amount == null || amount.compareTo(Money.ZERO) <= 0) {
+            throw new IllegalArgumentException("Amount must be positive (was " + amount + ")");
+        }
+        if (findInvoiceBySource(sourceDocumentId).isPresent()) {
+            throw new IllegalArgumentException(sourceDocumentId + " already has an invoice");
+        }
+        LocalDate today = LocalDate.now(clock);
+        Invoice invoice = new Invoice(ids.next(), type, sourceDocumentId, partnerId, partnerName, today,
+                today.plusDays(DEFAULT_PAYMENT_DAYS), InvoiceStatus.DRAFT, amount, Money.ZERO);
+        return repository.save(invoice);
+    }
+
+    private int count(InvoiceType type) {
+        return (int) repository.findAll().stream().filter(i -> i.type() == type).count();
+    }
+}

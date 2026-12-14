@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.ospringerp</groupId>
+        <artifactId>module-sales</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>sales-osgi</artifactId>
+    <packaging>bundle</packaging>
+    <name>Sales :: OSGi bundle</name>
+    <description>Thin OSGi layer: embeds sales-core privately, tracks InventoryService, registers SalesService + Gogo commands.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.ospringerp</groupId>
+            <artifactId>sales-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.osgi</groupId>
+            <artifactId>osgi.core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.ospringerp</groupId>
+            <artifactId>erp-osgi-support</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.felix</groupId>
+                <artifactId>maven-bundle-plugin</artifactId>
+                <configuration>
+                    <instructions>
+                        <Bundle-SymbolicName>com.ospringerp.sales.osgi</Bundle-SymbolicName>
+                        <Bundle-Activator>com.ospringerp.sales.osgi.SalesActivator</Bundle-Activator>
+                        <!-- Core is copied INTO this bundle and hidden: encapsulation. -->
+                        <Private-Package>
+                            com.ospringerp.sales.core.*,
+                            com.ospringerp.sales.osgi
+                        </Private-Package>
+                        <!-- Nothing exported: other bundles only see sales-api. -->
+                        <Export-Package>!*</Export-Package>
+                    </instructions>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

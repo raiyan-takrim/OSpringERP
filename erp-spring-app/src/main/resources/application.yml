@@ -1,0 +1,13 @@
+spring:
+  main:
+    banner-mode: off
+    web-application-type: none   # console app: no web server, no REST
+    log-startup-info: false
+
+logging:
+  level:
+    root: WARN                    # keep the console menu readable
+
+ospringerp:
+  console:
+    enabled: true                 # set to false to start without the interactive menu (tests do this)

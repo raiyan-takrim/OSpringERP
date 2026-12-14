@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.ospringerp</groupId>
+        <artifactId>module-invoicing</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>invoicing-core</artifactId>
+    <name>Invoicing :: Core</name>
+    <description>Business logic in plain Java. NO Spring, NO OSGi imports. Reused unchanged by both runtimes.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.ospringerp</groupId>
+            <artifactId>invoicing-api</artifactId>
+        </dependency>
+        <!-- Other modules: API ONLY, never their -core. -->
+        <dependency>
+            <groupId>com.ospringerp</groupId>
+            <artifactId>accounting-api</artifactId>
+        </dependency>
+    </dependencies>
+</project>
