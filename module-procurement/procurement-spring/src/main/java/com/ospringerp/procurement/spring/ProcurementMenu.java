@@ -45,7 +45,9 @@ public class ProcurementMenu implements ModuleMenu {
             out.println("4. Edit draft purchase order (set product quantity)");
             out.println("5. Delete draft purchase order");
             out.println("6. Cancel purchase order");
-            out.println("7. Vendors and supplier price list");
+            out.println("7. Confirm purchase order");
+            out.println("8. Receive goods");
+            out.println("9. Vendors and supplier price list");
             out.println("0. Back");
             Integer choice = in.readInt("Choose: ");
             if (choice == null || choice == 0) {
@@ -59,7 +61,9 @@ public class ProcurementMenu implements ModuleMenu {
                     case 4 -> editPurchaseOrder(in, out);
                     case 5 -> deletePurchaseOrder(in, out);
                     case 6 -> cancelPurchaseOrder(in, out);
-                    case 7 -> out.print(ProcurementView.vendors(service.listVendors(), service.listSupplierPrices()));
+                    case 7 -> confirmPurchaseOrder(in, out);
+                    case 8 -> receiveGoods(in, out);
+                    case 9 -> out.print(ProcurementView.vendors(service.listVendors(), service.listSupplierPrices()));
                     default -> out.println("Unknown option.");
                 }
             } catch (IllegalArgumentException | IllegalStateException e) {
@@ -122,6 +126,38 @@ public class ProcurementMenu implements ModuleMenu {
         }
         service.deletePurchaseOrder(id);
         out.println("Deleted " + id + ".");
+    }
+
+    private void confirmPurchaseOrder(ConsoleInput in, PrintStream out) {
+        String id = in.readRequired("Purchase order id: ");
+        if (id == null) {
+            return;
+        }
+        PurchaseOrder po = service.confirmPurchaseOrder(id);
+        out.println("Confirmed " + po.id() + ". Expected delivery: " + po.expectedDate() + ".");
+    }
+
+    private void receiveGoods(ConsoleInput in, PrintStream out) {
+        String id = in.readRequired("Purchase order id: ");
+        if (id == null) {
+            return;
+        }
+        String productId = in.readLine("Product id (blank = receive everything still expected): ");
+        if (productId == null) {
+            return;
+        }
+        PurchaseOrder po;
+        if (productId.isEmpty()) {
+            po = service.receiveAllGoods(id);
+        } else {
+            Integer qty = in.readInt("Quantity received: ");
+            if (qty == null) {
+                return;
+            }
+            po = service.receiveGoods(id, productId, qty);
+        }
+        out.println("Goods received; stock updated. " + po.id() + " is now " + po.status() + ".");
+        out.print(ProcurementView.detail(po, service.listVendors()));
     }
 
     private void cancelPurchaseOrder(ConsoleInput in, PrintStream out) {

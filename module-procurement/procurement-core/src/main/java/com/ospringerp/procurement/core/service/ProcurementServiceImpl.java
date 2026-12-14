@@ -139,6 +139,71 @@ public class ProcurementServiceImpl implements ProcurementService {
         return purchaseOrderRepository.save(po.withStatus(PurchaseOrderStatus.CANCELLED));
     }
 
+    // ---------- UC2 Confirm purchase order and receive goods ----------
+
+    @Override
+    public PurchaseOrder confirmPurchaseOrder(String purchaseOrderId) {
+        PurchaseOrder po = requirePurchaseOrder(purchaseOrderId);
+        requireStatus(po, PurchaseOrderStatus.DRAFT, "confirmed");
+        // The vendor's lead time starts when the order is sent, so the promised date is counted from today.
+        List<PurchaseOrderItem> items = po.lines().stream()
+                .map(line -> new PurchaseOrderItem(line.productId(), line.qtyOrdered()))
+                .toList();
+        LocalDate expected = today().plusDays(longestLeadTime(po.vendorId(), items));
+        PurchaseOrder confirmed = new PurchaseOrder(po.id(), po.vendorId(), po.orderDate(), expected,
+                PurchaseOrderStatus.CONFIRMED, po.lines(), po.receivedDate(), po.requisitionId());
+        return purchaseOrderRepository.save(confirmed);
+    }
+
+    @Override
+    public PurchaseOrder receiveGoods(String purchaseOrderId, String productId, int qty) {
+        PurchaseOrder po = requireReceivable(purchaseOrderId);
+        PurchaseOrderLine line = po.lines().stream()
+                .filter(l -> l.productId().equals(productId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(purchaseOrderId + " has no line for " + productId));
+        if (qty <= 0) {
+            throw new IllegalArgumentException("Quantity received must be greater than 0");
+        }
+        if (qty > line.qtyRemaining()) {
+            throw new IllegalArgumentException("Only " + line.qtyRemaining() + " of " + productId
+                    + " still expected on " + purchaseOrderId);
+        }
+        // Stock first: if Inventory refuses, the purchase order stays unchanged.
+        inventoryService.receiveStock(productId, qty, purchaseOrderId);
+        List<PurchaseOrderLine> lines = po.lines().stream()
+                .map(l -> l.productId().equals(productId) ? l.withQtyReceived(l.qtyReceived() + qty) : l)
+                .toList();
+        return purchaseOrderRepository.save(afterReceipt(po, lines));
+    }
+
+    @Override
+    public PurchaseOrder receiveAllGoods(String purchaseOrderId) {
+        PurchaseOrder po = requireReceivable(purchaseOrderId);
+        for (PurchaseOrderLine line : po.lines()) {
+            if (line.qtyRemaining() > 0) {
+                po = receiveGoods(purchaseOrderId, line.productId(), line.qtyRemaining());
+            }
+        }
+        return po;
+    }
+
+    private PurchaseOrder requireReceivable(String purchaseOrderId) {
+        PurchaseOrder po = requirePurchaseOrder(purchaseOrderId);
+        if (po.status() != PurchaseOrderStatus.CONFIRMED && po.status() != PurchaseOrderStatus.PARTIALLY_RECEIVED) {
+            throw new IllegalStateException(purchaseOrderId + " is " + po.status()
+                    + ": goods can only be received on CONFIRMED or PARTIALLY_RECEIVED purchase orders");
+        }
+        return po;
+    }
+
+    private PurchaseOrder afterReceipt(PurchaseOrder po, List<PurchaseOrderLine> lines) {
+        boolean complete = lines.stream().allMatch(PurchaseOrderLine::isFullyReceived);
+        return complete
+                ? po.withReceipt(lines, PurchaseOrderStatus.RECEIVED, today())
+                : po.withReceipt(lines, PurchaseOrderStatus.PARTIALLY_RECEIVED, null);
+    }
+
     // ---------- Vendors and supplier price list ----------
 
     @Override

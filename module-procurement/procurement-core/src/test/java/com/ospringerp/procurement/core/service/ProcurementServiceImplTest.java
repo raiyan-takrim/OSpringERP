@@ -1,13 +1,22 @@
 package com.ospringerp.procurement.core.service;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.ospringerp.common.Money;
 import com.ospringerp.inventory.api.InventoryService;
 import com.ospringerp.inventory.api.Product;
+import com.ospringerp.inventory.api.ProductNotFoundException;
 import com.ospringerp.invoicing.api.InvoicingService;
 import com.ospringerp.procurement.api.PurchaseOrder;
 import com.ospringerp.procurement.api.PurchaseOrderItem;
@@ -177,5 +186,88 @@ class ProcurementServiceImplTest {
         assertThrows(IllegalStateException.class, () -> service.cancelPurchaseOrder("PO-005")); // already cancelled
         assertThrows(IllegalStateException.class, () -> service.cancelPurchaseOrder("PO-003")); // RECEIVED
         assertThrows(IllegalStateException.class, () -> service.cancelPurchaseOrder("PO-001")); // BILLED
+    }
+
+    // ---------- UC2 Confirm purchase order and receive goods ----------
+
+    @Test
+    @DisplayName("TC-PRO-10 confirm: DRAFT becomes CONFIRMED, expected date = today + lead time; non-draft PO is rejected")
+    void confirmPurchaseOrder() {
+        PurchaseOrder po = service.confirmPurchaseOrder("PO-002");
+        assertEquals(PurchaseOrderStatus.CONFIRMED, po.status());
+        assertEquals(TODAY.plusDays(5), po.expectedDate(), "V-002 delivers P-002 in 5 days");
+        assertEquals(LocalDate.of(2026, 11, 20), po.orderDate(), "order date unchanged");
+        assertThrows(IllegalStateException.class, () -> service.confirmPurchaseOrder("PO-002"));
+        assertThrows(IllegalStateException.class, () -> service.confirmPurchaseOrder("PO-003"));
+        assertThrows(IllegalArgumentException.class, () -> service.confirmPurchaseOrder("PO-999"));
+    }
+
+    @Test
+    @DisplayName("TC-PRO-11 partial receipt: stock added via Inventory, PO becomes PARTIALLY_RECEIVED")
+    void receivePartially() {
+        PurchaseOrder po = service.receiveGoods("PO-005", "P-004", 8);
+
+        verify(inventoryService).receiveStock("P-004", 8, "PO-005");
+        assertEquals(PurchaseOrderStatus.PARTIALLY_RECEIVED, po.status());
+        assertEquals(8, po.lines().get(0).qtyReceived());
+        assertNull(po.receivedDate());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-12 complete receipt: PO becomes RECEIVED with today's date (on time before expected date)")
+    void receiveCompletely() {
+        service.receiveGoods("PO-005", "P-004", 8);
+        PurchaseOrder po = service.receiveGoods("PO-005", "P-004", 12);
+
+        verify(inventoryService).receiveStock("P-004", 12, "PO-005");
+        assertEquals(PurchaseOrderStatus.RECEIVED, po.status());
+        assertEquals(TODAY, po.receivedDate());
+        assertTrue(po.isOnTime(), "expected 2026-12-16, received 2026-12-14");
+    }
+
+    @Test
+    @DisplayName("TC-PRO-13 receive all: every remaining line is received in one step")
+    void receiveAll() {
+        stubProducts();
+        PurchaseOrder created = service.createPurchaseOrder("V-002",
+                List.of(new PurchaseOrderItem("P-002", 100), new PurchaseOrderItem("P-003", 5)));
+        service.confirmPurchaseOrder(created.id());
+        service.receiveGoods(created.id(), "P-002", 40);
+
+        PurchaseOrder po = service.receiveAllGoods(created.id());
+
+        verify(inventoryService).receiveStock("P-002", 60, created.id());
+        verify(inventoryService).receiveStock("P-003", 5, created.id());
+        assertEquals(PurchaseOrderStatus.RECEIVED, po.status());
+        assertTrue(po.isFullyReceived());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-14 receive rejects DRAFT/RECEIVED PO, product not on PO, qty <= 0 or above remaining")
+    void receiveInvalid() {
+        assertThrows(IllegalStateException.class, () -> service.receiveGoods("PO-002", "P-002", 10)); // DRAFT
+        assertThrows(IllegalStateException.class, () -> service.receiveGoods("PO-003", "P-001", 1));  // RECEIVED
+        assertThrows(IllegalArgumentException.class, () -> service.receiveGoods("PO-005", "P-001", 1));
+        assertThrows(IllegalArgumentException.class, () -> service.receiveGoods("PO-005", "P-004", 0));
+        assertThrows(IllegalArgumentException.class, () -> service.receiveGoods("PO-005", "P-004", 21));
+        assertThrows(IllegalArgumentException.class, () -> service.receiveGoods("PO-999", "P-004", 1));
+
+        verify(inventoryService, never()).receiveStock(anyString(), anyInt(), anyString());
+        assertEquals(PurchaseOrderStatus.CONFIRMED, service.findPurchaseOrder("PO-005").orElseThrow().status());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-15 if Inventory refuses the receipt, the purchase order is left unchanged")
+    void inventoryFailureLeavesPoUnchanged() {
+        when(inventoryService.receiveStock("P-004", 5, "PO-005"))
+                .thenThrow(new ProductNotFoundException("P-004"));
+
+        assertThrows(ProductNotFoundException.class, () -> service.receiveGoods("PO-005", "P-004", 5));
+
+        PurchaseOrder po = service.findPurchaseOrder("PO-005").orElseThrow();
+        assertEquals(PurchaseOrderStatus.CONFIRMED, po.status());
+        assertEquals(0, po.lines().get(0).qtyReceived());
+        assertFalse(po.hasReceivedAnything());
+        assertDoesNotThrow(() -> service.cancelPurchaseOrder("PO-005"), "still cancellable");
     }
 }

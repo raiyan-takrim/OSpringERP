@@ -66,6 +66,35 @@ public interface ProcurementService {
      */
     PurchaseOrder cancelPurchaseOrder(String purchaseOrderId);
 
+    // ---------- UC2 Confirm purchase order and receive goods ----------
+
+    /**
+     * Confirms a DRAFT purchase order: it is now sent to the vendor and can no longer be edited. The expected
+     * date is recalculated as today plus the longest lead time, because the vendor's promise starts now.
+     *
+     * @throws IllegalArgumentException unknown PO
+     * @throws IllegalStateException    the PO is not DRAFT
+     */
+    PurchaseOrder confirmPurchaseOrder(String purchaseOrderId);
+
+    /**
+     * Receives {@code qty} of one product on a CONFIRMED or PARTIALLY_RECEIVED purchase order and adds it to
+     * stock ({@code InventoryService.receiveStock(productId, qty, purchaseOrderId)}). The PO becomes
+     * PARTIALLY_RECEIVED, or RECEIVED (with today as received date) once every line is complete.
+     *
+     * @throws IllegalArgumentException unknown PO, product not on the PO, qty &lt;= 0 or more than still expected
+     * @throws IllegalStateException    the PO is not CONFIRMED or PARTIALLY_RECEIVED
+     */
+    PurchaseOrder receiveGoods(String purchaseOrderId, String productId, int qty);
+
+    /**
+     * Receives everything still expected on every line (see {@link #receiveGoods}); the PO becomes RECEIVED.
+     *
+     * @throws IllegalArgumentException unknown PO
+     * @throws IllegalStateException    the PO is not CONFIRMED or PARTIALLY_RECEIVED
+     */
+    PurchaseOrder receiveAllGoods(String purchaseOrderId);
+
     // ---------- Vendors and supplier price list ----------
 
     /** Supplier price list: which vendor sells which product, price and lead time. Ordered by vendor, product. */
