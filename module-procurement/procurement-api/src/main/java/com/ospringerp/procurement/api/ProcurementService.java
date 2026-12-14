@@ -144,6 +144,18 @@ public interface ProcurementService {
      */
     PurchaseRequisition rejectRequisition(String requisitionId, String rejectedBy, String reason);
 
+    // ---------- UC5 Generate draft purchase orders for low-stock items ----------
+
+    /**
+     * Asks Inventory for low-stock products ({@code InventoryService.lowStockProducts}: available &lt; min) and
+     * creates DRAFT purchase orders to bring each back to its max level (qty = max - available). Each product is
+     * bought from its cheapest vendor (tie: shorter lead time); products of the same vendor share one PO.
+     * <p>
+     * Skipped, with the reason: products already on an open PO (DRAFT, CONFIRMED or PARTIALLY_RECEIVED), so running
+     * this twice never orders twice; products no vendor supplies; products whose max level is not above available.
+     */
+    LowStockReorderResult generateLowStockPurchaseOrders();
+
     // ---------- Vendors and supplier price list ----------
 
     /** Supplier price list: which vendor sells which product, price and lead time. Ordered by vendor, product. */

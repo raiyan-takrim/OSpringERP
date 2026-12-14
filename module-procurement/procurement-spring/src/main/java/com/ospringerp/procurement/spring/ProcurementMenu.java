@@ -54,7 +54,8 @@ public class ProcurementMenu implements ModuleMenu {
             out.println("11. Submit purchase requisition");
             out.println("12. Approve purchase requisition");
             out.println("13. Reject purchase requisition");
-            out.println("14. Vendors and supplier price list");
+            out.println("14. Generate draft purchase orders for low-stock items");
+            out.println("15. Vendors and supplier price list");
             out.println("0. Back");
             Integer choice = in.readInt("Choose: ");
             if (choice == null || choice == 0) {
@@ -75,7 +76,9 @@ public class ProcurementMenu implements ModuleMenu {
                     case 11 -> submitRequisition(in, out);
                     case 12 -> approveRequisition(in, out);
                     case 13 -> rejectRequisition(in, out);
-                    case 14 -> out.print(ProcurementView.vendors(service.listVendors(), service.listSupplierPrices()));
+                    case 14 -> out.print(ProcurementView.lowStockReorder(
+                            service.generateLowStockPurchaseOrders(), service.listVendors()));
+                    case 15 -> out.print(ProcurementView.vendors(service.listVendors(), service.listSupplierPrices()));
                     default -> out.println("Unknown option.");
                 }
             } catch (IllegalArgumentException | IllegalStateException e) {

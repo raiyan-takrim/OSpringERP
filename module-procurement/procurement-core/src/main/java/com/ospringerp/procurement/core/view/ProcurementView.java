@@ -2,6 +2,7 @@ package com.ospringerp.procurement.core.view;
 
 import com.ospringerp.common.ConsoleTable;
 import com.ospringerp.invoicing.api.Invoice;
+import com.ospringerp.procurement.api.LowStockReorderResult;
 import com.ospringerp.procurement.api.PurchaseOrder;
 import com.ospringerp.procurement.api.PurchaseOrderLine;
 import com.ospringerp.procurement.api.PurchaseRequisition;
@@ -69,6 +70,22 @@ public final class ProcurementView {
 
     private static String orDash(String value) {
         return value == null ? "-" : value;
+    }
+
+    /** Draft purchase orders created for low-stock items, and the products that were skipped. */
+    public static String lowStockReorder(LowStockReorderResult result, List<Vendor> vendors) {
+        StringBuilder sb = new StringBuilder();
+        if (result.createdOrders().isEmpty()) {
+            sb.append("No new purchase orders created.\n");
+        } else {
+            sb.append("Created ").append(result.createdOrders().size()).append(" draft purchase order(s):\n");
+            result.createdOrders().forEach(po -> sb.append(detail(po, vendors)));
+        }
+        if (!result.skippedProducts().isEmpty()) {
+            sb.append("Skipped low-stock products:\n");
+            result.skippedProducts().forEach(line -> sb.append("  - ").append(line).append('\n'));
+        }
+        return sb.toString();
     }
 
     /** Vendors, followed by the supplier price list. */

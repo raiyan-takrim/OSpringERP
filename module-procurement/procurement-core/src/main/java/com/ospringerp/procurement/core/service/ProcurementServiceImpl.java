@@ -5,6 +5,7 @@ import com.ospringerp.inventory.api.InventoryService;
 import com.ospringerp.inventory.api.Product;
 import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.invoicing.api.InvoicingService;
+import com.ospringerp.procurement.api.LowStockReorderResult;
 import com.ospringerp.procurement.api.ProcurementService;
 import com.ospringerp.procurement.api.PurchaseOrder;
 import com.ospringerp.procurement.api.PurchaseOrderItem;
@@ -22,11 +23,14 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Procurement business logic. Plain Java: dependencies arrive through the constructor.
@@ -263,10 +267,7 @@ public class ProcurementServiceImpl implements ProcurementService {
     public PurchaseRequisition approveRequisition(String requisitionId, String approvedBy) {
         PurchaseRequisition requisition = requireSubmitted(requisitionId);
         String approver = requireDecider(requisition, approvedBy);
-        SupplierPrice best = supplierPriceRepository.findByProduct(requisition.productId()).stream()
-                .min(Comparator.comparing(SupplierPrice::unitPrice)
-                        .thenComparingInt(SupplierPrice::leadTimeDays)
-                        .thenComparing(SupplierPrice::vendorId))
+        SupplierPrice best = cheapestSupplier(requisition.productId())
                 .orElseThrow(() -> new IllegalStateException("No vendor supplies " + requisition.productId()
                         + ": add it to the supplier price list first"));
         PurchaseOrder po = purchaseOrderRepository.save(newDraftPurchaseOrder(best.vendorId(),
@@ -312,6 +313,48 @@ public class ProcurementServiceImpl implements ProcurementService {
             throw new IllegalArgumentException(field + " is required");
         }
         return value.trim();
+    }
+
+    // ---------- UC5 Generate draft purchase orders for low-stock items ----------
+
+    @Override
+    public LowStockReorderResult generateLowStockPurchaseOrders() {
+        Map<String, String> openOrderByProduct = new HashMap<>();
+        for (PurchaseOrder po : purchaseOrderRepository.findAll()) {
+            if (po.status().isOpen()) {
+                po.lines().forEach(line -> openOrderByProduct.putIfAbsent(line.productId(), po.id()));
+            }
+        }
+        Map<String, List<PurchaseOrderItem>> itemsByVendor = new TreeMap<>();
+        List<String> skipped = new ArrayList<>();
+        for (Product product : inventoryService.lowStockProducts()) {
+            String label = product.id() + " " + product.name();
+            int qty = product.maxQty() - product.available();
+            Optional<SupplierPrice> supplier = cheapestSupplier(product.id());
+            if (openOrderByProduct.containsKey(product.id())) {
+                skipped.add(label + ": already on open purchase order " + openOrderByProduct.get(product.id()));
+            } else if (qty <= 0) {
+                skipped.add(label + ": max level (" + product.maxQty() + ") is not above available ("
+                        + product.available() + ")");
+            } else if (supplier.isEmpty()) {
+                skipped.add(label + ": no vendor supplies it (add it to the supplier price list)");
+            } else {
+                itemsByVendor.computeIfAbsent(supplier.get().vendorId(), v -> new ArrayList<>())
+                        .add(new PurchaseOrderItem(product.id(), qty));
+            }
+        }
+        List<PurchaseOrder> created = new ArrayList<>();
+        itemsByVendor.forEach((vendorId, items) ->
+                created.add(purchaseOrderRepository.save(newDraftPurchaseOrder(vendorId, items, null))));
+        return new LowStockReorderResult(created, skipped);
+    }
+
+    /** Cheapest vendor for a product; tie: shorter lead time, then vendor id. */
+    private Optional<SupplierPrice> cheapestSupplier(String productId) {
+        return supplierPriceRepository.findByProduct(productId).stream()
+                .min(Comparator.comparing(SupplierPrice::unitPrice)
+                        .thenComparingInt(SupplierPrice::leadTimeDays)
+                        .thenComparing(SupplierPrice::vendorId));
     }
 
     // ---------- Vendors and supplier price list ----------

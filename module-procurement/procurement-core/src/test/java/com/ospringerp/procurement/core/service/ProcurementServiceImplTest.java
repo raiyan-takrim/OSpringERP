@@ -22,6 +22,7 @@ import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.invoicing.api.InvoiceStatus;
 import com.ospringerp.invoicing.api.InvoiceType;
 import com.ospringerp.invoicing.api.InvoicingService;
+import com.ospringerp.procurement.api.LowStockReorderResult;
 import com.ospringerp.procurement.api.PurchaseOrder;
 import com.ospringerp.procurement.api.PurchaseOrderItem;
 import com.ospringerp.procurement.api.PurchaseOrderStatus;
@@ -431,5 +432,94 @@ class ProcurementServiceImplTest {
 
         assertThrows(IllegalStateException.class, () -> service.deletePurchaseOrder(poId));
         assertEquals(PurchaseOrderStatus.CANCELLED, service.cancelPurchaseOrder(poId).status());
+    }
+
+    // ---------- UC5 Generate draft purchase orders for low-stock items ----------
+
+    private static final Product STEEL_BRACKET =
+            new Product("P-002", "RM-BRK-STL", "Steel Bracket", "Raw Material", "pcs", 30, 0, 50, 300);
+    private static final Product DINING_TABLE =
+            new Product("P-005", "FG-TBL-DIN", "Dining Table 6-Seat", "Finished Good", "pcs", 5, 2, 4, 20);
+    private static final Product WOOD_SCREW_LOW =
+            new Product("P-003", "RM-SCR-100", "Wood Screw (box 100)", "Consumable", "box", 15, 0, 20, 80);
+
+    private void stubLowStock(Product... products) {
+        when(inventoryService.lowStockProducts()).thenReturn(List.of(products));
+        for (Product p : products) {
+            lenient().when(inventoryService.findProduct(p.id())).thenReturn(Optional.of(p));
+        }
+    }
+
+    @Test
+    @DisplayName("TC-PRO-27 low stock (seed): P-005 ordered up to max from V-003; P-002 skipped (open PO-002)")
+    void generateForSeedLowStock() {
+        stubLowStock(STEEL_BRACKET, DINING_TABLE);
+
+        LowStockReorderResult result = service.generateLowStockPurchaseOrders();
+
+        assertEquals(1, result.createdOrders().size());
+        PurchaseOrder po = result.createdOrders().get(0);
+        assertEquals("PO-007", po.id());
+        assertEquals("V-003", po.vendorId());
+        assertEquals(PurchaseOrderStatus.DRAFT, po.status());
+        assertEquals(17, po.lines().get(0).qtyOrdered(), "max 20 - available 3");
+        assertEquals(Money.of("18700.00"), po.total());
+        assertEquals(TODAY.plusDays(14), po.expectedDate());
+        assertEquals(1, result.skippedProducts().size());
+        assertTrue(result.skippedProducts().get(0).contains("PO-002"));
+    }
+
+    @Test
+    @DisplayName("TC-PRO-28 products of the same vendor share one PO; each goes to its cheapest vendor")
+    void groupsByVendor() {
+        service.cancelPurchaseOrder("PO-002"); // P-002 no longer on an open PO
+        stubLowStock(STEEL_BRACKET, WOOD_SCREW_LOW, DINING_TABLE);
+
+        LowStockReorderResult result = service.generateLowStockPurchaseOrders();
+
+        assertEquals(2, result.createdOrders().size());
+        PurchaseOrder v002 = result.createdOrders().get(0);
+        assertEquals("V-002", v002.vendorId(), "cheapest for P-002 and P-003 (RM 12.50 < RM 13.00)");
+        assertEquals(2, v002.lines().size());
+        assertEquals(270, v002.lines().get(0).qtyOrdered());
+        assertEquals(65, v002.lines().get(1).qtyOrdered(), "max 80 - available 15");
+        assertEquals("V-003", result.createdOrders().get(1).vendorId());
+        assertTrue(result.skippedProducts().isEmpty());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-29 running it twice never orders twice: the new POs are open, so all are skipped")
+    void idempotent() {
+        stubLowStock(STEEL_BRACKET, DINING_TABLE);
+        service.generateLowStockPurchaseOrders();
+
+        LowStockReorderResult second = service.generateLowStockPurchaseOrders();
+
+        assertTrue(second.createdOrders().isEmpty());
+        assertEquals(2, second.skippedProducts().size());
+        assertEquals(7, service.listPurchaseOrders().size());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-30 a low-stock product no vendor supplies is skipped with a reason")
+    void skipsProductWithoutSupplier() {
+        stubLowStock(new Product("P-006", "RM-GLU-1L", "Wood Glue 1L", "Consumable", "btl", 5, 0, 10, 40));
+
+        LowStockReorderResult result = service.generateLowStockPurchaseOrders();
+
+        assertTrue(result.createdOrders().isEmpty());
+        assertTrue(result.skippedProducts().get(0).contains("no vendor supplies it"));
+        assertEquals(6, service.listPurchaseOrders().size());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-31 nothing low on stock: no purchase orders, nothing skipped")
+    void nothingLow() {
+        when(inventoryService.lowStockProducts()).thenReturn(List.of());
+
+        LowStockReorderResult result = service.generateLowStockPurchaseOrders();
+
+        assertTrue(result.createdOrders().isEmpty());
+        assertTrue(result.skippedProducts().isEmpty());
     }
 }
