@@ -7,7 +7,7 @@ import com.ospringerp.procurement.core.view.ProcurementView;
 import java.io.PrintStream;
 import org.springframework.stereotype.Component;
 
-/** Procurement sub-menu (PLACEHOLDER - owner replaces), collected automatically by the main menu. */
+/** Procurement sub-menu, collected automatically by the main menu. Keep title() and order() unchanged. */
 @Component
 public class ProcurementMenu implements ModuleMenu {
 
@@ -33,6 +33,7 @@ public class ProcurementMenu implements ModuleMenu {
             out.println();
             out.println("--- " + title() + " ---");
             out.println("1. List purchase orders");
+            out.println("2. Vendors and supplier price list");
             out.println("0. Back");
             Integer choice = in.readInt("Choose: ");
             if (choice == null || choice == 0) {
@@ -40,6 +41,8 @@ public class ProcurementMenu implements ModuleMenu {
             }
             if (choice == 1) {
                 out.print(ProcurementView.list(service.listPurchaseOrders(), service.listVendors()));
+            } else if (choice == 2) {
+                out.print(ProcurementView.vendors(service.listVendors(), service.listSupplierPrices()));
             } else {
                 out.println("Unknown option.");
             }

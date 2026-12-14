@@ -5,8 +5,12 @@ import com.ospringerp.invoicing.api.InvoicingService;
 import com.ospringerp.osgi.support.RequiredServices;
 import com.ospringerp.procurement.api.ProcurementService;
 import com.ospringerp.procurement.core.repository.InMemoryPurchaseOrderRepository;
+import com.ospringerp.procurement.core.repository.InMemoryRequisitionRepository;
+import com.ospringerp.procurement.core.repository.InMemorySupplierPriceRepository;
 import com.ospringerp.procurement.core.repository.InMemoryVendorRepository;
 import com.ospringerp.procurement.core.repository.PurchaseOrderRepository;
+import com.ospringerp.procurement.core.repository.RequisitionRepository;
+import com.ospringerp.procurement.core.repository.SupplierPriceRepository;
 import com.ospringerp.procurement.core.repository.VendorRepository;
 import com.ospringerp.procurement.core.seed.ProcurementSeedData;
 import com.ospringerp.procurement.core.service.ProcurementServiceImpl;
@@ -26,6 +30,8 @@ public class ProcurementActivator implements BundleActivator, RequiredServices.L
     private BundleContext context;
     private PurchaseOrderRepository purchaseOrders;
     private VendorRepository vendors;
+    private RequisitionRepository requisitions;
+    private SupplierPriceRepository supplierPrices;
     private RequiredServices required;
 
     private ServiceRegistration<ProcurementService> serviceRegistration;
@@ -36,7 +42,9 @@ public class ProcurementActivator implements BundleActivator, RequiredServices.L
         this.context = context;
         purchaseOrders = new InMemoryPurchaseOrderRepository(); // data survives restarts of other modules
         vendors = new InMemoryVendorRepository();
-        ProcurementSeedData.load(purchaseOrders, vendors);
+        requisitions = new InMemoryRequisitionRepository();
+        supplierPrices = new InMemorySupplierPriceRepository();
+        ProcurementSeedData.load(purchaseOrders, vendors, requisitions, supplierPrices);
         required = new RequiredServices(context, "procurement", this,
                 InventoryService.class, InvoicingService.class);
         required.open();
@@ -49,7 +57,7 @@ public class ProcurementActivator implements BundleActivator, RequiredServices.L
 
     @Override
     public void start(RequiredServices.Services services) {
-        ProcurementService service = new ProcurementServiceImpl(purchaseOrders, vendors,
+        ProcurementService service = new ProcurementServiceImpl(purchaseOrders, vendors, requisitions, supplierPrices,
                 services.get(InventoryService.class), services.get(InvoicingService.class));
 
         Dictionary<String, Object> props = new Hashtable<>();

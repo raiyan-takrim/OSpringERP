@@ -2,6 +2,7 @@ package com.ospringerp.procurement.core.view;
 
 import com.ospringerp.common.ConsoleTable;
 import com.ospringerp.procurement.api.PurchaseOrder;
+import com.ospringerp.procurement.api.SupplierPrice;
 import com.ospringerp.procurement.api.Vendor;
 import java.util.List;
 import java.util.Map;
@@ -14,13 +15,34 @@ public final class ProcurementView {
     }
 
     public static String list(List<PurchaseOrder> items, List<Vendor> vendors) {
-        Map<String, String> names = vendors.stream()
-                .collect(Collectors.toMap(Vendor::id, Vendor::name, (a, b) -> a));
-        ConsoleTable table = new ConsoleTable("ID", "Vendor", "Date", "Status", "Total");
-        for (PurchaseOrder e : items) {
-            String vendor = e.vendorId() + " " + names.getOrDefault(e.vendorId(), "(unknown)");
-            table.addRow(e.id(), vendor, e.orderDate(), e.status(), e.total());
+        Map<String, String> names = vendorNames(vendors);
+        ConsoleTable table = new ConsoleTable("ID", "Vendor", "Order Date", "Expected", "Status", "Total");
+        for (PurchaseOrder po : items) {
+            table.addRow(po.id(), vendorLabel(po.vendorId(), names), po.orderDate(), po.expectedDate(),
+                    po.status(), po.total());
         }
-        return "Purchase orders [PLACEHOLDER - owner replaces]\n" + table.render();
+        return "Purchase orders\n" + table.render();
+    }
+
+    /** Vendors, followed by the supplier price list. */
+    public static String vendors(List<Vendor> vendors, List<SupplierPrice> prices) {
+        ConsoleTable vendorTable = new ConsoleTable("ID", "Name", "Contact Email");
+        for (Vendor v : vendors) {
+            vendorTable.addRow(v.id(), v.name(), v.contactEmail());
+        }
+        Map<String, String> names = vendorNames(vendors);
+        ConsoleTable priceTable = new ConsoleTable("Vendor", "Product", "Unit Price", "Lead Time (days)");
+        for (SupplierPrice p : prices) {
+            priceTable.addRow(vendorLabel(p.vendorId(), names), p.productId(), p.unitPrice(), p.leadTimeDays());
+        }
+        return "Vendors\n" + vendorTable.render() + "Supplier price list\n" + priceTable.render();
+    }
+
+    static Map<String, String> vendorNames(List<Vendor> vendors) {
+        return vendors.stream().collect(Collectors.toMap(Vendor::id, Vendor::name, (a, b) -> a));
+    }
+
+    static String vendorLabel(String vendorId, Map<String, String> names) {
+        return vendorId + " " + names.getOrDefault(vendorId, "(unknown)");
     }
 }

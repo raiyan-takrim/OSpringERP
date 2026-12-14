@@ -23,8 +23,11 @@ import java.util.Optional;
  */
 public interface ProcurementService {
 
-    /** UC: list all purchase orders (PLACEHOLDER - owner replaces). */
+    /** Lists all purchase orders, ordered by id. */
     List<PurchaseOrder> listPurchaseOrders();
+
+    /** Supplier price list: which vendor sells which product, price and lead time. Ordered by vendor, product. */
+    List<SupplierPrice> listSupplierPrices();
 
     /** Lists all vendors, ordered by id. */
     List<Vendor> listVendors();
