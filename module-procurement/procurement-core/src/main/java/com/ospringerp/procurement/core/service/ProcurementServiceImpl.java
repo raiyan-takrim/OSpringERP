@@ -10,6 +10,8 @@ import com.ospringerp.procurement.api.PurchaseOrder;
 import com.ospringerp.procurement.api.PurchaseOrderItem;
 import com.ospringerp.procurement.api.PurchaseOrderLine;
 import com.ospringerp.procurement.api.PurchaseOrderStatus;
+import com.ospringerp.procurement.api.PurchaseRequisition;
+import com.ospringerp.procurement.api.RequisitionStatus;
 import com.ospringerp.procurement.api.SupplierPrice;
 import com.ospringerp.procurement.api.Vendor;
 import com.ospringerp.procurement.core.repository.PurchaseOrderRepository;
@@ -19,6 +21,7 @@ import com.ospringerp.procurement.core.repository.VendorRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -33,13 +36,13 @@ public class ProcurementServiceImpl implements ProcurementService {
 
     private final PurchaseOrderRepository purchaseOrderRepository;
     private final VendorRepository vendorRepository;
-    @SuppressWarnings("unused") // used by the requisition use case
     private final RequisitionRepository requisitionRepository;
     private final SupplierPriceRepository supplierPriceRepository;
     private final InventoryService inventoryService;
     private final InvoicingService invoicingService;
     private final Clock clock;
     private final IdGenerator purchaseOrderIds;
+    private final IdGenerator requisitionIds;
 
     public ProcurementServiceImpl(PurchaseOrderRepository purchaseOrderRepository, VendorRepository vendorRepository,
                                   RequisitionRepository requisitionRepository,
@@ -64,6 +67,8 @@ public class ProcurementServiceImpl implements ProcurementService {
         this.clock = Objects.requireNonNull(clock, "clock");
         this.purchaseOrderIds = new IdGenerator("PO",
                 lastNumber(purchaseOrderRepository.findAll().stream().map(PurchaseOrder::id).toList()));
+        this.requisitionIds = new IdGenerator("PR",
+                lastNumber(requisitionRepository.findAll().stream().map(PurchaseRequisition::id).toList()));
     }
 
     // ---------- UC1 Manage purchase orders ----------
@@ -225,6 +230,88 @@ public class ProcurementServiceImpl implements ProcurementService {
     @Override
     public Optional<Invoice> findVendorBill(String purchaseOrderId) {
         return invoicingService.findInvoiceBySource(purchaseOrderId);
+    }
+
+    // ---------- UC4 Submit and approve purchase requisition ----------
+
+    @Override
+    public List<PurchaseRequisition> listRequisitions() {
+        return requisitionRepository.findAll();
+    }
+
+    @Override
+    public Optional<PurchaseRequisition> findRequisition(String requisitionId) {
+        return requisitionRepository.findById(requisitionId);
+    }
+
+    @Override
+    public PurchaseRequisition submitRequisition(String productId, int qty, String requestedBy, String reason) {
+        if (qty <= 0) {
+            throw new IllegalArgumentException("Quantity must be greater than 0");
+        }
+        if (inventoryService.findProduct(productId).isEmpty()) {
+            throw new IllegalArgumentException("Unknown product: " + productId);
+        }
+        String requester = requireText(requestedBy, "Requester");
+        String why = requireText(reason, "Reason");
+        PurchaseRequisition requisition = new PurchaseRequisition(requisitionIds.next(), productId, qty, requester,
+                why, today(), RequisitionStatus.SUBMITTED, null, null, null);
+        return requisitionRepository.save(requisition);
+    }
+
+    @Override
+    public PurchaseRequisition approveRequisition(String requisitionId, String approvedBy) {
+        PurchaseRequisition requisition = requireSubmitted(requisitionId);
+        String approver = requireDecider(requisition, approvedBy);
+        SupplierPrice best = supplierPriceRepository.findByProduct(requisition.productId()).stream()
+                .min(Comparator.comparing(SupplierPrice::unitPrice)
+                        .thenComparingInt(SupplierPrice::leadTimeDays)
+                        .thenComparing(SupplierPrice::vendorId))
+                .orElseThrow(() -> new IllegalStateException("No vendor supplies " + requisition.productId()
+                        + ": add it to the supplier price list first"));
+        PurchaseOrder po = purchaseOrderRepository.save(newDraftPurchaseOrder(best.vendorId(),
+                List.of(new PurchaseOrderItem(requisition.productId(), requisition.qty())), requisition.id()));
+        return requisitionRepository.save(decided(requisition, RequisitionStatus.APPROVED, approver,
+                "Approved", po.id()));
+    }
+
+    @Override
+    public PurchaseRequisition rejectRequisition(String requisitionId, String rejectedBy, String reason) {
+        PurchaseRequisition requisition = requireSubmitted(requisitionId);
+        String rejecter = requireDecider(requisition, rejectedBy);
+        String why = requireText(reason, "Rejection reason");
+        return requisitionRepository.save(decided(requisition, RequisitionStatus.REJECTED, rejecter, why, null));
+    }
+
+    private PurchaseRequisition requireSubmitted(String requisitionId) {
+        PurchaseRequisition requisition = requisitionRepository.findById(requisitionId)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown requisition: " + requisitionId));
+        if (requisition.status() != RequisitionStatus.SUBMITTED) {
+            throw new IllegalStateException(requisitionId + " is already " + requisition.status());
+        }
+        return requisition;
+    }
+
+    /** Segregation of duties: nobody approves or rejects their own requisition. */
+    private static String requireDecider(PurchaseRequisition requisition, String decidedBy) {
+        String decider = requireText(decidedBy, "Approver");
+        if (decider.equalsIgnoreCase(requisition.requestedBy().trim())) {
+            throw new IllegalArgumentException("You cannot approve or reject your own requisition");
+        }
+        return decider;
+    }
+
+    private static PurchaseRequisition decided(PurchaseRequisition r, RequisitionStatus status, String decidedBy,
+                                               String note, String purchaseOrderId) {
+        return new PurchaseRequisition(r.id(), r.productId(), r.qty(), r.requestedBy(), r.reason(), r.requestDate(),
+                status, decidedBy, note, purchaseOrderId);
+    }
+
+    private static String requireText(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(field + " is required");
+        }
+        return value.trim();
     }
 
     // ---------- Vendors and supplier price list ----------

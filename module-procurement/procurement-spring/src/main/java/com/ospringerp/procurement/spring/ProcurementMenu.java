@@ -6,6 +6,7 @@ import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.procurement.api.ProcurementService;
 import com.ospringerp.procurement.api.PurchaseOrder;
 import com.ospringerp.procurement.api.PurchaseOrderItem;
+import com.ospringerp.procurement.api.PurchaseRequisition;
 import com.ospringerp.procurement.core.view.ProcurementView;
 import java.io.PrintStream;
 import java.util.ArrayList;
@@ -49,7 +50,11 @@ public class ProcurementMenu implements ModuleMenu {
             out.println("7. Confirm purchase order");
             out.println("8. Receive goods");
             out.println("9. Create vendor bill from purchase order");
-            out.println("10. Vendors and supplier price list");
+            out.println("10. List purchase requisitions");
+            out.println("11. Submit purchase requisition");
+            out.println("12. Approve purchase requisition");
+            out.println("13. Reject purchase requisition");
+            out.println("14. Vendors and supplier price list");
             out.println("0. Back");
             Integer choice = in.readInt("Choose: ");
             if (choice == null || choice == 0) {
@@ -66,7 +71,11 @@ public class ProcurementMenu implements ModuleMenu {
                     case 7 -> confirmPurchaseOrder(in, out);
                     case 8 -> receiveGoods(in, out);
                     case 9 -> createVendorBill(in, out);
-                    case 10 -> out.print(ProcurementView.vendors(service.listVendors(), service.listSupplierPrices()));
+                    case 10 -> out.print(ProcurementView.requisitions(service.listRequisitions()));
+                    case 11 -> submitRequisition(in, out);
+                    case 12 -> approveRequisition(in, out);
+                    case 13 -> rejectRequisition(in, out);
+                    case 14 -> out.print(ProcurementView.vendors(service.listVendors(), service.listSupplierPrices()));
                     default -> out.println("Unknown option.");
                 }
             } catch (IllegalArgumentException | IllegalStateException e) {
@@ -174,6 +183,42 @@ public class ProcurementMenu implements ModuleMenu {
         Invoice bill = service.createVendorBill(id);
         out.println("Created vendor bill " + bill.id() + " in Invoicing. " + id + " is now BILLED.");
         out.print(ProcurementView.vendorBill(bill));
+    }
+
+    private void submitRequisition(ConsoleInput in, PrintStream out) {
+        String productId = in.readRequired("Product id: ");
+        Integer qty = productId == null ? null : in.readInt("Quantity: ");
+        String requestedBy = qty == null ? null : in.readRequired("Your name: ");
+        String reason = requestedBy == null ? null : in.readRequired("Reason: ");
+        if (reason == null) {
+            return;
+        }
+        PurchaseRequisition requisition = service.submitRequisition(productId, qty, requestedBy, reason);
+        out.println("Submitted " + requisition.id() + " for approval.");
+    }
+
+    private void approveRequisition(ConsoleInput in, PrintStream out) {
+        String id = in.readRequired("Requisition id: ");
+        String approver = id == null ? null : in.readRequired("Approver name: ");
+        if (approver == null) {
+            return;
+        }
+        PurchaseRequisition requisition = service.approveRequisition(id, approver);
+        out.println("Approved " + requisition.id() + ". Draft purchase order " + requisition.purchaseOrderId()
+                + " created.");
+        service.findPurchaseOrder(requisition.purchaseOrderId())
+                .ifPresent(po -> out.print(ProcurementView.detail(po, service.listVendors())));
+    }
+
+    private void rejectRequisition(ConsoleInput in, PrintStream out) {
+        String id = in.readRequired("Requisition id: ");
+        String rejecter = id == null ? null : in.readRequired("Approver name: ");
+        String reason = rejecter == null ? null : in.readRequired("Reason for rejection: ");
+        if (reason == null) {
+            return;
+        }
+        PurchaseRequisition requisition = service.rejectRequisition(id, rejecter, reason);
+        out.println("Rejected " + requisition.id() + ".");
     }
 
     private void cancelPurchaseOrder(ConsoleInput in, PrintStream out) {

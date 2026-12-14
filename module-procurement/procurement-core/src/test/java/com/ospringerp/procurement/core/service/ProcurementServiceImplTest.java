@@ -25,6 +25,8 @@ import com.ospringerp.invoicing.api.InvoicingService;
 import com.ospringerp.procurement.api.PurchaseOrder;
 import com.ospringerp.procurement.api.PurchaseOrderItem;
 import com.ospringerp.procurement.api.PurchaseOrderStatus;
+import com.ospringerp.procurement.api.PurchaseRequisition;
+import com.ospringerp.procurement.api.RequisitionStatus;
 import com.ospringerp.procurement.core.repository.InMemoryPurchaseOrderRepository;
 import com.ospringerp.procurement.core.repository.InMemoryRequisitionRepository;
 import com.ospringerp.procurement.core.repository.InMemorySupplierPriceRepository;
@@ -335,5 +337,99 @@ class ProcurementServiceImplTest {
         assertThrows(IllegalArgumentException.class, () -> service.createVendorBill("PO-006"));
         assertEquals(PurchaseOrderStatus.RECEIVED, service.findPurchaseOrder("PO-006").orElseThrow().status());
         assertTrue(service.findVendorBill("PO-006").isEmpty());
+    }
+
+    // ---------- UC4 Submit and approve purchase requisition ----------
+
+    @Test
+    @DisplayName("TC-PRO-20 submit requisition: SUBMITTED, dated today, next PR id")
+    void submitRequisition() {
+        stubProducts();
+        PurchaseRequisition r = service.submitRequisition("P-002", 100, "Aiman (Warehouse)", "Brackets for new racks");
+
+        assertEquals("PR-004", r.id());
+        assertEquals(RequisitionStatus.SUBMITTED, r.status());
+        assertEquals(TODAY, r.requestDate());
+        assertEquals(r, service.findRequisition("PR-004").orElseThrow());
+        assertEquals(4, service.listRequisitions().size());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-21 submit rejects unknown product, qty <= 0, blank requester or reason")
+    void submitRequisitionInvalid() {
+        stubProducts();
+        assertThrows(IllegalArgumentException.class, () -> service.submitRequisition("P-999", 10, "Aiman", "x"));
+        assertThrows(IllegalArgumentException.class, () -> service.submitRequisition("P-002", 0, "Aiman", "x"));
+        assertThrows(IllegalArgumentException.class, () -> service.submitRequisition("P-002", 10, " ", "x"));
+        assertThrows(IllegalArgumentException.class, () -> service.submitRequisition("P-002", 10, "Aiman", ""));
+        assertEquals(3, service.listRequisitions().size(), "nothing was saved");
+    }
+
+    @Test
+    @DisplayName("TC-PRO-22 approve: APPROVED, draft PO from the cheapest vendor, linked both ways")
+    void approveRequisition() {
+        stubProducts();
+        PurchaseRequisition r = service.approveRequisition("PR-001", "Farid (Manager)");
+
+        assertEquals(RequisitionStatus.APPROVED, r.status());
+        assertEquals("Farid (Manager)", r.decidedBy());
+        PurchaseOrder po = service.findPurchaseOrder(r.purchaseOrderId()).orElseThrow();
+        assertEquals(PurchaseOrderStatus.DRAFT, po.status());
+        assertEquals("V-002", po.vendorId(), "V-002 sells P-003 at RM 12.50, V-001 at RM 13.00");
+        assertEquals(50, po.lines().get(0).qtyOrdered());
+        assertEquals(Money.of("625.00"), po.total());
+        assertEquals("PR-001", po.requisitionId());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-23 approve rejects own requisition, already decided, unknown id, blank approver")
+    void approveRequisitionInvalid() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.approveRequisition("PR-001", "aiman (warehouse)")); // the requester
+        assertThrows(IllegalStateException.class, () -> service.approveRequisition("PR-002", "Farid (Manager)"));
+        assertThrows(IllegalStateException.class, () -> service.approveRequisition("PR-003", "Farid (Manager)"));
+        assertThrows(IllegalArgumentException.class, () -> service.approveRequisition("PR-999", "Farid (Manager)"));
+        assertThrows(IllegalArgumentException.class, () -> service.approveRequisition("PR-001", " "));
+
+        assertEquals(RequisitionStatus.SUBMITTED, service.findRequisition("PR-001").orElseThrow().status());
+        assertEquals(6, service.listPurchaseOrders().size(), "no PO created");
+    }
+
+    @Test
+    @DisplayName("TC-PRO-24 approve fails when no vendor supplies the product; requisition stays SUBMITTED")
+    void approveWithoutSupplier() {
+        when(inventoryService.findProduct("P-006")).thenReturn(Optional.of(
+                new Product("P-006", "RM-GLU-1L", "Wood Glue 1L", "Consumable", "btl", 5, 0, 10, 40)));
+        PurchaseRequisition r = service.submitRequisition("P-006", 20, "Siti (Production)", "Glue for assembly");
+
+        assertThrows(IllegalStateException.class, () -> service.approveRequisition(r.id(), "Farid (Manager)"));
+        assertEquals(RequisitionStatus.SUBMITTED, service.findRequisition(r.id()).orElseThrow().status());
+        assertEquals(6, service.listPurchaseOrders().size());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-25 reject: REJECTED with reason, no PO; own, decided or reason-less rejections refused")
+    void rejectRequisition() {
+        assertThrows(IllegalArgumentException.class, () -> service.rejectRequisition("PR-001", "Farid", " "));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.rejectRequisition("PR-001", "Aiman (Warehouse)", "No budget"));
+
+        PurchaseRequisition r = service.rejectRequisition("PR-001", "Farid (Manager)", "No budget this month");
+
+        assertEquals(RequisitionStatus.REJECTED, r.status());
+        assertEquals("No budget this month", r.decisionNote());
+        assertNull(r.purchaseOrderId());
+        assertEquals(6, service.listPurchaseOrders().size());
+        assertThrows(IllegalStateException.class, () -> service.rejectRequisition("PR-001", "Farid", "again"));
+    }
+
+    @Test
+    @DisplayName("TC-PRO-26 a draft PO created from a requisition cannot be deleted, only cancelled")
+    void poFromRequisitionCannotBeDeleted() {
+        stubProducts();
+        String poId = service.approveRequisition("PR-001", "Farid (Manager)").purchaseOrderId();
+
+        assertThrows(IllegalStateException.class, () -> service.deletePurchaseOrder(poId));
+        assertEquals(PurchaseOrderStatus.CANCELLED, service.cancelPurchaseOrder(poId).status());
     }
 }

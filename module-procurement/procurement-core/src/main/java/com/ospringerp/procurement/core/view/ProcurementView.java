@@ -4,6 +4,7 @@ import com.ospringerp.common.ConsoleTable;
 import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.procurement.api.PurchaseOrder;
 import com.ospringerp.procurement.api.PurchaseOrderLine;
+import com.ospringerp.procurement.api.PurchaseRequisition;
 import com.ospringerp.procurement.api.SupplierPrice;
 import com.ospringerp.procurement.api.Vendor;
 import java.util.List;
@@ -53,6 +54,21 @@ public final class ProcurementView {
     public static String vendorBill(Invoice bill) {
         return "Vendor bill: " + bill.id() + " [" + bill.status() + "] " + bill.amount()
                 + ", due " + bill.dueDate() + ", amount due " + bill.amountDue() + "\n";
+    }
+
+    /** All purchase requisitions with their decision and the PO created on approval. */
+    public static String requisitions(List<PurchaseRequisition> requisitions) {
+        ConsoleTable table = new ConsoleTable("ID", "Product", "Qty", "Requested By", "Date", "Reason", "Status",
+                "Decided By", "Decision Note", "PO");
+        for (PurchaseRequisition r : requisitions) {
+            table.addRow(r.id(), r.productId(), r.qty(), r.requestedBy(), r.requestDate(), r.reason(), r.status(),
+                    orDash(r.decidedBy()), orDash(r.decisionNote()), orDash(r.purchaseOrderId()));
+        }
+        return "Purchase requisitions\n" + table.render();
+    }
+
+    private static String orDash(String value) {
+        return value == null ? "-" : value;
     }
 
     /** Vendors, followed by the supplier price list. */

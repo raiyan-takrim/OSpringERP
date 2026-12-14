@@ -112,6 +112,38 @@ public interface ProcurementService {
     /** The vendor bill created from this purchase order, if any (looked up in Invoicing). */
     Optional<Invoice> findVendorBill(String purchaseOrderId);
 
+    // ---------- UC4 Submit and approve purchase requisition ----------
+
+    /** Lists all requisitions, ordered by id. */
+    List<PurchaseRequisition> listRequisitions();
+
+    /** One requisition; empty if the id is unknown. */
+    Optional<PurchaseRequisition> findRequisition(String requisitionId);
+
+    /**
+     * Submits a request to buy a product (status SUBMITTED, dated today).
+     *
+     * @throws IllegalArgumentException unknown product, qty &lt;= 0, or blank requester / reason
+     */
+    PurchaseRequisition submitRequisition(String productId, int qty, String requestedBy, String reason);
+
+    /**
+     * Approves a SUBMITTED requisition and creates a DRAFT purchase order for it from the cheapest vendor on the
+     * supplier price list (tie: shorter lead time). The PO keeps the requisition id.
+     *
+     * @throws IllegalArgumentException unknown requisition, blank approver, or approver is the requester
+     * @throws IllegalStateException    not SUBMITTED, or no vendor supplies the product
+     */
+    PurchaseRequisition approveRequisition(String requisitionId, String approvedBy);
+
+    /**
+     * Rejects a SUBMITTED requisition with a reason. No purchase order is created.
+     *
+     * @throws IllegalArgumentException unknown requisition, blank approver or reason, or approver is the requester
+     * @throws IllegalStateException    not SUBMITTED
+     */
+    PurchaseRequisition rejectRequisition(String requisitionId, String rejectedBy, String reason);
+
     // ---------- Vendors and supplier price list ----------
 
     /** Supplier price list: which vendor sells which product, price and lead time. Ordered by vendor, product. */
