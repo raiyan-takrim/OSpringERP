@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
@@ -17,6 +18,9 @@ import com.ospringerp.common.Money;
 import com.ospringerp.inventory.api.InventoryService;
 import com.ospringerp.inventory.api.Product;
 import com.ospringerp.inventory.api.ProductNotFoundException;
+import com.ospringerp.invoicing.api.Invoice;
+import com.ospringerp.invoicing.api.InvoiceStatus;
+import com.ospringerp.invoicing.api.InvoiceType;
 import com.ospringerp.invoicing.api.InvoicingService;
 import com.ospringerp.procurement.api.PurchaseOrder;
 import com.ospringerp.procurement.api.PurchaseOrderItem;
@@ -269,5 +273,67 @@ class ProcurementServiceImplTest {
         assertEquals(0, po.lines().get(0).qtyReceived());
         assertFalse(po.hasReceivedAnything());
         assertDoesNotThrow(() -> service.cancelPurchaseOrder("PO-005"), "still cancellable");
+    }
+
+    // ---------- UC3 Create vendor bill from purchase order ----------
+
+    /** A DRAFT vendor bill as InvoicingService would return it. */
+    private static Invoice bill(String id, String poId, String vendorId, String vendorName, Money amount) {
+        return new Invoice(id, InvoiceType.VENDOR_BILL, poId, vendorId, vendorName, TODAY, TODAY.plusDays(30),
+                InvoiceStatus.DRAFT, amount, Money.ZERO);
+    }
+
+    @Test
+    @DisplayName("TC-PRO-16 bill a RECEIVED PO: Invoicing gets PO id, vendor and PO total; PO becomes BILLED")
+    void createVendorBill() {
+        Invoice expected = bill("BILL-002", "PO-003", "V-001", "Timber Supply Sdn Bhd", Money.of("3000.00"));
+        when(invoicingService.findInvoiceBySource("PO-003")).thenReturn(Optional.empty());
+        when(invoicingService.createVendorBill("PO-003", "V-001", "Timber Supply Sdn Bhd", Money.of("3000.00")))
+                .thenReturn(expected);
+
+        Invoice bill = service.createVendorBill("PO-003");
+
+        assertEquals("BILL-002", bill.id());
+        assertEquals(PurchaseOrderStatus.BILLED, service.findPurchaseOrder("PO-003").orElseThrow().status());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-17 bill rejects DRAFT, CONFIRMED, already BILLED and unknown POs; Invoicing not called")
+    void createVendorBillInvalid() {
+        when(invoicingService.findInvoiceBySource(anyString())).thenReturn(Optional.empty());
+        when(invoicingService.findInvoiceBySource("PO-001")).thenReturn(Optional.of(
+                bill("BILL-001", "PO-001", "V-001", "Timber Supply Sdn Bhd", Money.of("4800.00"))));
+
+        assertThrows(IllegalStateException.class, () -> service.createVendorBill("PO-002")); // DRAFT
+        assertThrows(IllegalStateException.class, () -> service.createVendorBill("PO-005")); // CONFIRMED
+        IllegalStateException billed = assertThrows(IllegalStateException.class,
+                () -> service.createVendorBill("PO-001"));
+        assertTrue(billed.getMessage().contains("BILL-001"));
+        assertThrows(IllegalArgumentException.class, () -> service.createVendorBill("PO-999"));
+
+        verify(invoicingService, never()).createVendorBill(anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-18 a PO that Invoicing already has a bill for is not billed twice")
+    void noDuplicateBill() {
+        when(invoicingService.findInvoiceBySource("PO-004")).thenReturn(Optional.of(
+                bill("BILL-009", "PO-004", "V-002", "Besi Kuat Hardware", Money.of("500.00"))));
+
+        assertThrows(IllegalStateException.class, () -> service.createVendorBill("PO-004"));
+        verify(invoicingService, never()).createVendorBill(anyString(), anyString(), anyString(), any());
+        assertEquals(PurchaseOrderStatus.RECEIVED, service.findPurchaseOrder("PO-004").orElseThrow().status());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-19 if Invoicing refuses the bill, the PO stays RECEIVED; findVendorBill asks Invoicing")
+    void invoicingFailureLeavesPoReceived() {
+        when(invoicingService.findInvoiceBySource("PO-006")).thenReturn(Optional.empty());
+        when(invoicingService.createVendorBill(anyString(), anyString(), anyString(), any()))
+                .thenThrow(new IllegalArgumentException("PO-006 already has a bill"));
+
+        assertThrows(IllegalArgumentException.class, () -> service.createVendorBill("PO-006"));
+        assertEquals(PurchaseOrderStatus.RECEIVED, service.findPurchaseOrder("PO-006").orElseThrow().status());
+        assertTrue(service.findVendorBill("PO-006").isEmpty());
     }
 }

@@ -2,6 +2,7 @@ package com.ospringerp.procurement.spring;
 
 import com.ospringerp.common.console.ConsoleInput;
 import com.ospringerp.common.console.ModuleMenu;
+import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.procurement.api.ProcurementService;
 import com.ospringerp.procurement.api.PurchaseOrder;
 import com.ospringerp.procurement.api.PurchaseOrderItem;
@@ -47,7 +48,8 @@ public class ProcurementMenu implements ModuleMenu {
             out.println("6. Cancel purchase order");
             out.println("7. Confirm purchase order");
             out.println("8. Receive goods");
-            out.println("9. Vendors and supplier price list");
+            out.println("9. Create vendor bill from purchase order");
+            out.println("10. Vendors and supplier price list");
             out.println("0. Back");
             Integer choice = in.readInt("Choose: ");
             if (choice == null || choice == 0) {
@@ -63,7 +65,8 @@ public class ProcurementMenu implements ModuleMenu {
                     case 6 -> cancelPurchaseOrder(in, out);
                     case 7 -> confirmPurchaseOrder(in, out);
                     case 8 -> receiveGoods(in, out);
-                    case 9 -> out.print(ProcurementView.vendors(service.listVendors(), service.listSupplierPrices()));
+                    case 9 -> createVendorBill(in, out);
+                    case 10 -> out.print(ProcurementView.vendors(service.listVendors(), service.listSupplierPrices()));
                     default -> out.println("Unknown option.");
                 }
             } catch (IllegalArgumentException | IllegalStateException e) {
@@ -78,7 +81,10 @@ public class ProcurementMenu implements ModuleMenu {
             return;
         }
         service.findPurchaseOrder(id).ifPresentOrElse(
-                po -> out.print(ProcurementView.detail(po, service.listVendors())),
+                po -> {
+                    out.print(ProcurementView.detail(po, service.listVendors()));
+                    service.findVendorBill(po.id()).ifPresent(bill -> out.print(ProcurementView.vendorBill(bill)));
+                },
                 () -> out.println("ERROR: Unknown purchase order: " + id));
     }
 
@@ -158,6 +164,16 @@ public class ProcurementMenu implements ModuleMenu {
         }
         out.println("Goods received; stock updated. " + po.id() + " is now " + po.status() + ".");
         out.print(ProcurementView.detail(po, service.listVendors()));
+    }
+
+    private void createVendorBill(ConsoleInput in, PrintStream out) {
+        String id = in.readRequired("Purchase order id: ");
+        if (id == null) {
+            return;
+        }
+        Invoice bill = service.createVendorBill(id);
+        out.println("Created vendor bill " + bill.id() + " in Invoicing. " + id + " is now BILLED.");
+        out.print(ProcurementView.vendorBill(bill));
     }
 
     private void cancelPurchaseOrder(ConsoleInput in, PrintStream out) {

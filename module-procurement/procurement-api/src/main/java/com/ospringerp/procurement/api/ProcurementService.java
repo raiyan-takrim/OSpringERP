@@ -1,5 +1,6 @@
 package com.ospringerp.procurement.api;
 
+import com.ospringerp.invoicing.api.Invoice;
 import java.util.List;
 import java.util.Optional;
 
@@ -94,6 +95,22 @@ public interface ProcurementService {
      * @throws IllegalStateException    the PO is not CONFIRMED or PARTIALLY_RECEIVED
      */
     PurchaseOrder receiveAllGoods(String purchaseOrderId);
+
+    // ---------- UC3 Create vendor bill from purchase order ----------
+
+    /**
+     * Creates the vendor bill for a fully RECEIVED purchase order in Invoicing
+     * ({@code InvoicingService.createVendorBill}, amount = PO total) and marks the PO BILLED.
+     * A purchase order is billed at most once.
+     *
+     * @return the new vendor bill ("BILL-...", DRAFT)
+     * @throws IllegalArgumentException unknown PO
+     * @throws IllegalStateException    the PO is not RECEIVED, or Invoicing already has a bill for it
+     */
+    Invoice createVendorBill(String purchaseOrderId);
+
+    /** The vendor bill created from this purchase order, if any (looked up in Invoicing). */
+    Optional<Invoice> findVendorBill(String purchaseOrderId);
 
     // ---------- Vendors and supplier price list ----------
 

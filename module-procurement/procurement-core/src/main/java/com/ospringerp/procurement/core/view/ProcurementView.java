@@ -1,6 +1,7 @@
 package com.ospringerp.procurement.core.view;
 
 import com.ospringerp.common.ConsoleTable;
+import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.procurement.api.PurchaseOrder;
 import com.ospringerp.procurement.api.PurchaseOrderLine;
 import com.ospringerp.procurement.api.SupplierPrice;
@@ -46,6 +47,12 @@ public final class ProcurementView {
         sb.append(table.render());
         sb.append("Total: ").append(po.total()).append('\n');
         return sb.toString();
+    }
+
+    /** One-line summary of the vendor bill created from a purchase order. */
+    public static String vendorBill(Invoice bill) {
+        return "Vendor bill: " + bill.id() + " [" + bill.status() + "] " + bill.amount()
+                + ", due " + bill.dueDate() + ", amount due " + bill.amountDue() + "\n";
     }
 
     /** Vendors, followed by the supplier price list. */

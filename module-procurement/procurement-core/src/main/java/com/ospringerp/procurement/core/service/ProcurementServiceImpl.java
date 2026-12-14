@@ -3,6 +3,7 @@ package com.ospringerp.procurement.core.service;
 import com.ospringerp.common.IdGenerator;
 import com.ospringerp.inventory.api.InventoryService;
 import com.ospringerp.inventory.api.Product;
+import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.invoicing.api.InvoicingService;
 import com.ospringerp.procurement.api.ProcurementService;
 import com.ospringerp.procurement.api.PurchaseOrder;
@@ -36,7 +37,6 @@ public class ProcurementServiceImpl implements ProcurementService {
     private final RequisitionRepository requisitionRepository;
     private final SupplierPriceRepository supplierPriceRepository;
     private final InventoryService inventoryService;
-    @SuppressWarnings("unused") // used by: create vendor bill from purchase order (createVendorBill)
     private final InvoicingService invoicingService;
     private final Clock clock;
     private final IdGenerator purchaseOrderIds;
@@ -202,6 +202,29 @@ public class ProcurementServiceImpl implements ProcurementService {
         return complete
                 ? po.withReceipt(lines, PurchaseOrderStatus.RECEIVED, today())
                 : po.withReceipt(lines, PurchaseOrderStatus.PARTIALLY_RECEIVED, null);
+    }
+
+    // ---------- UC3 Create vendor bill from purchase order ----------
+
+    @Override
+    public Invoice createVendorBill(String purchaseOrderId) {
+        PurchaseOrder po = requirePurchaseOrder(purchaseOrderId);
+        Optional<Invoice> existing = invoicingService.findInvoiceBySource(purchaseOrderId);
+        if (existing.isPresent()) {
+            throw new IllegalStateException(purchaseOrderId + " is already billed: " + existing.get().id());
+        }
+        requireStatus(po, PurchaseOrderStatus.RECEIVED, "billed (receive all goods first)");
+        Vendor vendor = vendorRepository.findById(po.vendorId())
+                .orElseThrow(() -> new IllegalStateException("Unknown vendor on " + purchaseOrderId));
+        // Invoicing first: if it refuses, the purchase order stays RECEIVED.
+        Invoice bill = invoicingService.createVendorBill(po.id(), vendor.id(), vendor.name(), po.total());
+        purchaseOrderRepository.save(po.withStatus(PurchaseOrderStatus.BILLED));
+        return bill;
+    }
+
+    @Override
+    public Optional<Invoice> findVendorBill(String purchaseOrderId) {
+        return invoicingService.findInvoiceBySource(purchaseOrderId);
     }
 
     // ---------- Vendors and supplier price list ----------
