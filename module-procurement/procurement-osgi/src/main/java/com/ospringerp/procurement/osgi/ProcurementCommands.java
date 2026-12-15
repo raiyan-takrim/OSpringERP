@@ -1,22 +1,139 @@
 package com.ospringerp.procurement.osgi;
 
 import com.ospringerp.procurement.api.ProcurementService;
+import com.ospringerp.procurement.api.PurchaseOrderItem;
 import com.ospringerp.procurement.core.view.ProcurementView;
+import java.io.PrintStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
- * Gogo commands for Procurement. So far only {@code procurement:list}: the use cases run in the Spring menu.
- * TODO (OSGi stage): add one command per use case, printing the same ProcurementView output as the Spring menu.
+ * Gogo shell commands for Procurement: one public method per command ({@code procurement:<name>}), one command per
+ * Spring menu option. Gogo converts the arguments. All output comes from the shared {@link ProcurementView}, so it is
+ * identical to the Spring menu; a rejected action prints {@code ERROR: ...} exactly like Spring.
+ * <p>
+ * To add a command: add a public method here, add its name to {@link #FUNCTIONS}, and a line to {@link #usage()}.
  */
 public class ProcurementCommands {
 
+    /** Registered as {@code osgi.command.function} by the activator. */
+    static final String[] FUNCTIONS = {"usage", "list", "view", "create", "edit", "delete", "cancel", "vendors"};
+
     private final ProcurementService service;
+    /** Looked up on every call: Gogo gives each shell session its own System.out. */
+    private final Supplier<PrintStream> out;
 
     public ProcurementCommands(ProcurementService service) {
-        this.service = service;
+        this(service, () -> System.out);
     }
+
+    /** For tests: print to the given stream. */
+    ProcurementCommands(ProcurementService service, Supplier<PrintStream> out) {
+        this.service = Objects.requireNonNull(service, "service");
+        this.out = Objects.requireNonNull(out, "out");
+    }
+
+    /**
+     * {@code procurement:usage} - every command with an example. (Not called "help": a command named help would
+     * replace Gogo's own {@code help}, which lists all commands.)
+     */
+    public void usage() {
+        print("""
+                Procurement commands (Spring menu option in brackets). Put names with spaces or ( ) in "double quotes".
+                  procurement:list                                       [1] list purchase orders
+                  procurement:view PO-005                                [2] view purchase order
+                  procurement:create V-001 P-001 10 P-003 4              [3] create PO: vendor, then product/qty pairs
+                  procurement:edit PO-007 P-001 20                       [4] set product quantity on a draft (0 removes)
+                  procurement:delete PO-007                              [5] delete draft purchase order
+                  procurement:cancel PO-005                              [6] cancel purchase order
+                  procurement:vendors                                    [16] vendors and supplier price list
+                """);
+    }
+
+    // ---------- UC1 Manage purchase orders ----------
 
     /** {@code procurement:list} */
     public void list() {
-        System.out.print(ProcurementView.list(service.listPurchaseOrders(), service.listVendors()));
+        run(() -> ProcurementView.list(service.listPurchaseOrders(), service.listVendors()));
+    }
+
+    /** {@code procurement:view PO-005} */
+    public void view(String purchaseOrderId) {
+        run(() -> ProcurementView.purchaseOrder(purchaseOrderId, service.findPurchaseOrder(purchaseOrderId),
+                service.findVendorBill(purchaseOrderId), service.listVendors()));
+    }
+
+    /** {@code procurement:create V-001 P-001 10 P-003 4} - vendor, then one or more product/quantity pairs. */
+    public void create(String vendorId, String... productQtyPairs) {
+        run(() -> ProcurementView.created(service.createPurchaseOrder(vendorId, items(productQtyPairs)),
+                service.listVendors()));
+    }
+
+    /** {@code procurement:edit PO-007 P-001 20} - 0 removes the line. */
+    public void edit(String purchaseOrderId, String productId, int qty) {
+        run(() -> ProcurementView.updated(service.setLineQuantity(purchaseOrderId, productId, qty),
+                service.listVendors()));
+    }
+
+    /** {@code procurement:delete PO-007} */
+    public void delete(String purchaseOrderId) {
+        run(() -> {
+            service.deletePurchaseOrder(purchaseOrderId);
+            return ProcurementView.deleted(purchaseOrderId);
+        });
+    }
+
+    /** {@code procurement:cancel PO-005} */
+    public void cancel(String purchaseOrderId) {
+        run(() -> ProcurementView.cancelled(service.cancelPurchaseOrder(purchaseOrderId)));
+    }
+
+    // ---------- Vendors and supplier price list ----------
+
+    /** {@code procurement:vendors} */
+    public void vendors() {
+        run(() -> ProcurementView.vendors(service.listVendors(), service.listSupplierPrices()));
+    }
+
+    // ---------- helpers ----------
+
+    /** Prints the action's output, or {@code ERROR: ...} if the service rejects it (same as the Spring menu). */
+    private void run(Supplier<String> action) {
+        String text;
+        try {
+            text = action.get();
+        } catch (RuntimeException e) {
+            text = ProcurementView.error(e.getMessage());
+        }
+        print(text);
+    }
+
+    private void print(String text) {
+        PrintStream stream = out.get();
+        stream.print(text);
+        stream.flush();
+    }
+
+    /** "P-001 10 P-003 4" to items; rejects an odd count or a quantity that is not a whole number. */
+    static List<PurchaseOrderItem> items(String... productQtyPairs) {
+        if (productQtyPairs == null || productQtyPairs.length == 0 || productQtyPairs.length % 2 != 0) {
+            throw new IllegalArgumentException(
+                    "Give product/quantity pairs, e.g. procurement:create V-001 P-001 10 P-003 4");
+        }
+        List<PurchaseOrderItem> items = new ArrayList<>();
+        for (int i = 0; i < productQtyPairs.length; i += 2) {
+            items.add(new PurchaseOrderItem(productQtyPairs[i], wholeNumber(productQtyPairs[i + 1])));
+        }
+        return items;
+    }
+
+    static int wholeNumber(String value) {
+        try {
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Quantity must be a whole number: " + value);
+        }
     }
 }

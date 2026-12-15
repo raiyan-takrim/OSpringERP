@@ -12,6 +12,7 @@ import com.ospringerp.procurement.api.VendorRating;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /** All Procurement console output, shared by the Spring menu and the Gogo commands. */
@@ -115,6 +116,37 @@ public final class ProcurementView {
             priceTable.addRow(vendorLabel(p.vendorId(), names), p.productId(), p.unitPrice(), p.leadTimeDays());
         }
         return "Vendors\n" + vendorTable.render() + "Supplier price list\n" + priceTable.render();
+    }
+
+    // ---------- Messages shared by the Spring menu and the Gogo commands (identical output) ----------
+
+    public static String error(String message) {
+        return "ERROR: " + message + "\n";
+    }
+
+    /** UC1 view: the PO, plus its vendor bill if it has one; or an error for an unknown id. */
+    public static String purchaseOrder(String purchaseOrderId, Optional<PurchaseOrder> po, Optional<Invoice> bill,
+                                       List<Vendor> vendors) {
+        if (po.isEmpty()) {
+            return error("Unknown purchase order: " + purchaseOrderId);
+        }
+        return detail(po.get(), vendors) + bill.map(ProcurementView::vendorBill).orElse("");
+    }
+
+    public static String created(PurchaseOrder po, List<Vendor> vendors) {
+        return "Created " + po.id() + " (DRAFT).\n" + detail(po, vendors);
+    }
+
+    public static String updated(PurchaseOrder po, List<Vendor> vendors) {
+        return "Updated " + po.id() + ".\n" + detail(po, vendors);
+    }
+
+    public static String deleted(String purchaseOrderId) {
+        return "Deleted " + purchaseOrderId + ".\n";
+    }
+
+    public static String cancelled(PurchaseOrder po) {
+        return "Cancelled " + po.id() + ".\n";
     }
 
     static Map<String, String> vendorNames(List<Vendor> vendors) {

@@ -83,8 +83,8 @@ public class ProcurementMenu implements ModuleMenu {
                     case 16 -> out.print(ProcurementView.vendors(service.listVendors(), service.listSupplierPrices()));
                     default -> out.println("Unknown option.");
                 }
-            } catch (IllegalArgumentException | IllegalStateException e) {
-                out.println("ERROR: " + e.getMessage());
+            } catch (RuntimeException e) { // same as the Gogo commands: any rejected action prints ERROR
+                out.print(ProcurementView.error(e.getMessage()));
             }
         }
     }
@@ -94,12 +94,8 @@ public class ProcurementMenu implements ModuleMenu {
         if (id == null) {
             return;
         }
-        service.findPurchaseOrder(id).ifPresentOrElse(
-                po -> {
-                    out.print(ProcurementView.detail(po, service.listVendors()));
-                    service.findVendorBill(po.id()).ifPresent(bill -> out.print(ProcurementView.vendorBill(bill)));
-                },
-                () -> out.println("ERROR: Unknown purchase order: " + id));
+        out.print(ProcurementView.purchaseOrder(id, service.findPurchaseOrder(id), service.findVendorBill(id),
+                service.listVendors()));
     }
 
     private void createPurchaseOrder(ConsoleInput in, PrintStream out) {
@@ -123,8 +119,7 @@ public class ProcurementMenu implements ModuleMenu {
             items.add(new PurchaseOrderItem(productId, qty));
         }
         PurchaseOrder po = service.createPurchaseOrder(vendorId, items);
-        out.println("Created " + po.id() + " (DRAFT).");
-        out.print(ProcurementView.detail(po, service.listVendors()));
+        out.print(ProcurementView.created(po, service.listVendors()));
     }
 
     private void editPurchaseOrder(ConsoleInput in, PrintStream out) {
@@ -135,8 +130,7 @@ public class ProcurementMenu implements ModuleMenu {
             return;
         }
         PurchaseOrder po = service.setLineQuantity(id, productId, qty);
-        out.println("Updated " + po.id() + ".");
-        out.print(ProcurementView.detail(po, service.listVendors()));
+        out.print(ProcurementView.updated(po, service.listVendors()));
     }
 
     private void deletePurchaseOrder(ConsoleInput in, PrintStream out) {
@@ -145,7 +139,7 @@ public class ProcurementMenu implements ModuleMenu {
             return;
         }
         service.deletePurchaseOrder(id);
-        out.println("Deleted " + id + ".");
+        out.print(ProcurementView.deleted(id));
     }
 
     private void confirmPurchaseOrder(ConsoleInput in, PrintStream out) {
@@ -231,7 +225,6 @@ public class ProcurementMenu implements ModuleMenu {
         if (id == null) {
             return;
         }
-        PurchaseOrder po = service.cancelPurchaseOrder(id);
-        out.println("Cancelled " + po.id() + ".");
+        out.print(ProcurementView.cancelled(service.cancelPurchaseOrder(id)));
     }
 }
