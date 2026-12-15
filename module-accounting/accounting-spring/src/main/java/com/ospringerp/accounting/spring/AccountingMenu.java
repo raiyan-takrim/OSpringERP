@@ -62,6 +62,7 @@ public class AccountingMenu implements ModuleMenu {
             out.println(" 13. Trial balance");
             out.println(" 14. Profit & loss");
             out.println(" 15. Balance sheet");
+            out.println(" 16. KPI dashboard");
             out.println("  0. Back");
             Integer choice = in.readInt("Choose: ");
             if (choice == null || choice == 0) {
@@ -83,6 +84,7 @@ public class AccountingMenu implements ModuleMenu {
                 case 13 -> trialBalance(in, out);
                 case 14 -> profitAndLoss(in, out);
                 case 15 -> balanceSheet(in, out);
+                case 16 -> kpiDashboard(in, out);
                 default -> out.println("Unknown option.");
             }
         }
@@ -202,6 +204,18 @@ public class AccountingMenu implements ModuleMenu {
         if (asOf != null) {
             show(out, () -> AccountingView.balanceSheet(
                     service.balanceSheet(AccountingInput.date(asOf, LocalDate.now()))));
+        }
+    }
+
+    // ------------------------------------------------------------------ UC-ACC-04
+
+    private void kpiDashboard(ConsoleInput in, PrintStream out) {
+        LocalDate today = LocalDate.now();
+        String from = in.readLine("From (yyyy-mm-dd, blank = 1 January this year): ");
+        String to = from == null ? null : in.readLine("To (yyyy-mm-dd, blank = today): ");
+        if (to != null) {
+            show(out, () -> AccountingView.kpiDashboard(service.kpiDashboard(
+                    AccountingInput.date(from, today.withDayOfYear(1)), AccountingInput.date(to, today))));
         }
     }
 

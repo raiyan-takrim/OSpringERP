@@ -4,6 +4,7 @@ import com.ospringerp.accounting.api.Account;
 import com.ospringerp.accounting.api.BalanceSheet;
 import com.ospringerp.accounting.api.JournalEntry;
 import com.ospringerp.accounting.api.JournalLine;
+import com.ospringerp.accounting.api.KpiDashboard;
 import com.ospringerp.accounting.api.LedgerLine;
 import com.ospringerp.accounting.api.ProfitAndLoss;
 import com.ospringerp.accounting.api.StatementLine;
@@ -134,6 +135,33 @@ public final class AccountingView {
                 + (bs.totalAssets().equals(bs.totalLiabilitiesAndEquity())
                         ? "Assets equal liabilities plus equity." : "WARNING: the balance sheet does not balance!")
                 + NL;
+    }
+
+    // ------------------------------------------------------------------ UC-ACC-04 KPI dashboard
+
+    public static String kpiDashboard(KpiDashboard k) {
+        ConsoleTable table = new ConsoleTable("Indicator", "Value");
+        table.addRow("Revenue", k.revenue());
+        table.addRow("Expenses", k.expenses());
+        table.addRow(k.netProfit().isNegative() ? "Net loss" : "Net profit", k.netProfit());
+        table.addRow("Net margin", k.netMarginPercent() == null ? "n/a (no revenue)" : k.netMarginPercent() + " %");
+        table.addRow("Cash at bank", k.cash());
+        table.addRow("Accounts receivable", k.receivables());
+        table.addRow("Accounts payable", k.payables());
+        table.addRow("Current assets", k.currentAssets());
+        table.addRow("Current liabilities", k.currentLiabilities());
+        table.addRow("Current ratio", k.currentRatio() == null ? "n/a (no liabilities)" : k.currentRatio());
+        table.addRow("Working capital", k.workingCapital());
+        table.addRow("Journal entries", String.valueOf(k.journalEntries()));
+        StringBuilder sb = new StringBuilder("KPI dashboard ").append(k.from()).append(" to ").append(k.to())
+                .append(NL).append(table.render());
+        if (k.alerts().isEmpty()) {
+            sb.append("Alerts: none - all indicators are healthy.").append(NL);
+        } else {
+            sb.append("Alerts (").append(k.alerts().size()).append(")").append(NL);
+            k.alerts().forEach(a -> sb.append("  ! ").append(a).append(NL));
+        }
+        return sb.toString();
     }
 
     // ------------------------------------------------------------------ common

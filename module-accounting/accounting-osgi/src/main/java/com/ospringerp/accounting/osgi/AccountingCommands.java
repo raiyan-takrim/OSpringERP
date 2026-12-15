@@ -19,7 +19,7 @@ public class AccountingCommands {
     static final String[] FUNCTIONS = {
             "list", "addaccount", "rename", "deactivate", "reactivate", "taxes", "addtax", "tax",
             "journal", "entry", "ledger", "post",
-            "trialbalance", "pl", "bs"};
+            "trialbalance", "pl", "bs", "kpi"};
 
     /** Source document id of journal entries typed in by the accountant (same as the Spring menu). */
     private static final String MANUAL_SOURCE = "MANUAL";
@@ -134,6 +134,21 @@ public class AccountingCommands {
     /** {@code accounting:bs 2026-11-30} */
     public void bs(String asOf) {
         show(() -> AccountingView.balanceSheet(service.balanceSheet(AccountingInput.date(asOf, LocalDate.now()))));
+    }
+
+    // ------------------------------------------------------------------ UC-ACC-04
+
+    /** {@code accounting:kpi} KPI dashboard, year to date. */
+    public void kpi() {
+        LocalDate today = LocalDate.now();
+        kpi(today.withDayOfYear(1).toString(), today.toString());
+    }
+
+    /** {@code accounting:kpi 2026-11-01 2026-11-30} KPI dashboard for a period. */
+    public void kpi(String from, String to) {
+        LocalDate today = LocalDate.now();
+        show(() -> AccountingView.kpiDashboard(service.kpiDashboard(
+                AccountingInput.date(from, today.withDayOfYear(1)), AccountingInput.date(to, today))));
     }
 
     // ------------------------------------------------------------------ helpers
