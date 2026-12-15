@@ -1,13 +1,18 @@
 package com.ospringerp.accounting.spring;
 
+import com.ospringerp.accounting.api.AccountingService;
+import com.ospringerp.accounting.core.view.AccountingInput;
+import com.ospringerp.accounting.core.view.AccountingView;
 import com.ospringerp.common.console.ConsoleInput;
 import com.ospringerp.common.console.ModuleMenu;
-import com.ospringerp.accounting.api.AccountingService;
-import com.ospringerp.accounting.core.view.AccountingView;
 import java.io.PrintStream;
+import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 
-/** Accounting sub-menu (PLACEHOLDER - owner replaces), collected automatically by the main menu. */
+/**
+ * Accounting sub-menu, collected automatically by the main menu. It only reads input and prints the strings
+ * returned by {@link AccountingView}; the Gogo commands in accounting-osgi print exactly the same strings.
+ */
 @Component
 public class AccountingMenu implements ModuleMenu {
 
@@ -32,17 +37,89 @@ public class AccountingMenu implements ModuleMenu {
         while (true) {
             out.println();
             out.println("--- " + title() + " ---");
-            out.println("1. List accounts");
-            out.println("0. Back");
+            out.println(" Chart of accounts & taxes");
+            out.println("  1. List accounts");
+            out.println("  2. Add account");
+            out.println("  3. Rename account");
+            out.println("  4. Deactivate account");
+            out.println("  5. Reactivate account");
+            out.println("  6. List tax codes");
+            out.println("  7. Add tax code");
+            out.println("  8. Calculate tax");
+            out.println("  0. Back");
             Integer choice = in.readInt("Choose: ");
             if (choice == null || choice == 0) {
                 return;
             }
-            if (choice == 1) {
-                out.print(AccountingView.list(service.listAccounts()));
-            } else {
-                out.println("Unknown option.");
+            switch (choice) {
+                case 1 -> out.print(AccountingView.accounts(service.listAccounts()));
+                case 2 -> addAccount(in, out);
+                case 3 -> renameAccount(in, out);
+                case 4 -> changeActive(in, out, false);
+                case 5 -> changeActive(in, out, true);
+                case 6 -> out.print(AccountingView.taxCodes(service.listTaxCodes()));
+                case 7 -> addTaxCode(in, out);
+                case 8 -> calculateTax(in, out);
+                default -> out.println("Unknown option.");
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ UC-ACC-01
+
+    private void addAccount(ConsoleInput in, PrintStream out) {
+        String code = in.readRequired("Account code (4 digits, e.g. 6100): ");
+        String type = code == null ? null : in.readRequired("Type (ASSET, LIABILITY, EQUITY, INCOME, EXPENSE): ");
+        String name = type == null ? null : in.readRequired("Name: ");
+        if (name != null) {
+            show(out, () -> AccountingView.accountChanged("added",
+                    service.addAccount(code, name, AccountingInput.accountType(type))));
+        }
+    }
+
+    private void renameAccount(ConsoleInput in, PrintStream out) {
+        String code = in.readRequired("Account code: ");
+        String name = code == null ? null : in.readRequired("New name: ");
+        if (name != null) {
+            show(out, () -> AccountingView.accountChanged("renamed", service.renameAccount(code, name)));
+        }
+    }
+
+    private void changeActive(ConsoleInput in, PrintStream out, boolean active) {
+        String code = in.readRequired("Account code: ");
+        if (code != null) {
+            show(out, () -> active
+                    ? AccountingView.accountChanged("reactivated", service.reactivateAccount(code))
+                    : AccountingView.accountChanged("deactivated", service.deactivateAccount(code)));
+        }
+    }
+
+    private void addTaxCode(ConsoleInput in, PrintStream out) {
+        String code = in.readRequired("Tax code (e.g. ST-10): ");
+        String rate = code == null ? null : in.readRequired("Rate % (e.g. 10): ");
+        String description = rate == null ? null : in.readRequired("Description: ");
+        if (description != null) {
+            show(out, () -> AccountingView.taxCodeAdded(
+                    service.addTaxCode(code, description, AccountingInput.percent(rate))));
+        }
+    }
+
+    private void calculateTax(ConsoleInput in, PrintStream out) {
+        String code = in.readRequired("Tax code (e.g. SST-10): ");
+        String amount = code == null ? null : in.readRequired("Net amount (RM): ");
+        if (amount != null) {
+            show(out, () -> AccountingView.taxCalculation(service.calculateTax(code, AccountingInput.money(amount))));
+        }
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    /** Prints the view output, or the view's error line if the input or a business rule is rejected. */
+    private static void show(PrintStream out, Supplier<String> action) {
+        try {
+            out.print(action.get());
+        } catch (RuntimeException e) {
+            out.print(AccountingView.error(e.getMessage()));
         }
     }
 }

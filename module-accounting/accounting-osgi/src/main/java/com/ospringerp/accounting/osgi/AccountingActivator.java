@@ -16,9 +16,9 @@ import org.osgi.framework.BundleContext;
 import org.osgi.framework.ServiceRegistration;
 
 /**
- * OSGi wiring for Accounting (PLACEHOLDER - owner replaces): registers AccountingService and the Gogo command {@code accounting:list}.
- * When this module needs other modules (e.g. InventoryService), use RequiredServices from
- * erp-osgi-support exactly like SalesActivator does.
+ * OSGi wiring for Accounting: creates the same objects as the Spring {@code AccountingConfig}, then registers
+ * {@link AccountingService} (used by Invoicing) and the {@code accounting:*} Gogo commands.
+ * Accounting uses no other module, so it needs no RequiredServices: it starts as soon as the bundle starts.
  */
 public class AccountingActivator implements BundleActivator {
 
@@ -39,7 +39,7 @@ public class AccountingActivator implements BundleActivator {
 
         Dictionary<String, Object> cmdProps = new Hashtable<>();
         cmdProps.put("osgi.command.scope", "accounting");
-        cmdProps.put("osgi.command.function", new String[] {"list"});
+        cmdProps.put("osgi.command.function", AccountingCommands.FUNCTIONS);
         commandsRegistration = context.registerService(Object.class, new AccountingCommands(service), cmdProps);
 
         System.out.println("[accounting] AccountingService registered");
