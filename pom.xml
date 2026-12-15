@@ -37,6 +37,11 @@
         <gogo.command.version>1.1.2</gogo.command.version>
         <osgi.core.version>8.0.0</osgi.core.version>
 
+        <!-- Libraries -->
+        <!-- OpenPDF: PDF export in Accounting (UC-ACC-06). 2.0.x is the last line compiled for Java 17
+             (2.1+ needs Java 21). LGPL-2.1 / MPL-2.0. Its BouncyCastle/FOP/ICU dependencies are optional. -->
+        <openpdf.version>2.0.7</openpdf.version>
+
         <!-- Plugins -->
         <maven-bundle-plugin.version>6.2.0</maven-bundle-plugin.version>
         <maven-compiler-plugin.version>3.14.1</maven-compiler-plugin.version>
@@ -112,6 +117,9 @@
             <dependency><groupId>com.ospringerp</groupId><artifactId>accounting-core</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>com.ospringerp</groupId><artifactId>accounting-spring</artifactId><version>${project.version}</version></dependency>
             <dependency><groupId>com.ospringerp</groupId><artifactId>accounting-osgi</artifactId><version>${project.version}</version></dependency>
+
+            <!-- Third-party libraries used by a module -->
+            <dependency><groupId>com.github.librepdf</groupId><artifactId>openpdf</artifactId><version>${openpdf.version}</version></dependency>
         </dependencies>
     </dependencyManagement>
 
