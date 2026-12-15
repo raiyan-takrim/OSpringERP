@@ -2,6 +2,7 @@ package com.ospringerp.procurement.osgi;
 
 import com.ospringerp.procurement.api.ProcurementService;
 import com.ospringerp.procurement.api.PurchaseOrderItem;
+import com.ospringerp.procurement.api.PurchaseRequisition;
 import com.ospringerp.procurement.core.view.ProcurementView;
 import java.io.PrintStream;
 import java.util.ArrayList;
@@ -24,6 +25,7 @@ public class ProcurementCommands {
         "list", "view", "create", "edit", "delete", "cancel", // UC1
         "confirm", "receive",                                // UC2
         "bill",                                              // UC3
+        "requisitions", "submit", "approve", "reject",       // UC4
         "vendors"
     };
 
@@ -58,6 +60,12 @@ public class ProcurementCommands {
                   procurement:receive PO-005 P-004 8                     [8] receive goods: product and quantity
                   procurement:receive PO-005                             [8] receive everything still expected
                   procurement:bill PO-003                                [9] create vendor bill from purchase order
+                  procurement:requisitions                               [10] list purchase requisitions
+                  procurement:submit P-002 100 "Aiman (Warehouse)" "Brackets for new racks"
+                                                                         [11] submit: product, qty, your name, reason
+                  procurement:approve PR-004 "Farid (Manager)"           [12] approve: creates a draft PO
+                  procurement:reject PR-001 "Farid (Manager)" "No budget this month"
+                                                                         [13] reject with a reason
                   procurement:vendors                                    [16] vendors and supplier price list
                 """);
     }
@@ -123,6 +131,32 @@ public class ProcurementCommands {
     /** {@code procurement:bill PO-003} */
     public void bill(String purchaseOrderId) {
         run(() -> ProcurementView.billed(purchaseOrderId, service.createVendorBill(purchaseOrderId)));
+    }
+
+    // ---------- UC4 Submit and approve purchase requisition ----------
+
+    /** {@code procurement:requisitions} */
+    public void requisitions() {
+        run(() -> ProcurementView.requisitions(service.listRequisitions()));
+    }
+
+    /** {@code procurement:submit P-002 100 "Aiman (Warehouse)" "Brackets for new racks"} */
+    public void submit(String productId, int qty, String requestedBy, String reason) {
+        run(() -> ProcurementView.submitted(service.submitRequisition(productId, qty, requestedBy, reason)));
+    }
+
+    /** {@code procurement:approve PR-004 "Farid (Manager)"} */
+    public void approve(String requisitionId, String approvedBy) {
+        run(() -> {
+            PurchaseRequisition requisition = service.approveRequisition(requisitionId, approvedBy);
+            return ProcurementView.approved(requisition, service.findPurchaseOrder(requisition.purchaseOrderId()),
+                    service.listVendors());
+        });
+    }
+
+    /** {@code procurement:reject PR-001 "Farid (Manager)" "No budget this month"} */
+    public void reject(String requisitionId, String rejectedBy, String reason) {
+        run(() -> ProcurementView.rejected(service.rejectRequisition(requisitionId, rejectedBy, reason)));
     }
 
     // ---------- Vendors and supplier price list ----------

@@ -187,8 +187,7 @@ public class ProcurementMenu implements ModuleMenu {
         if (reason == null) {
             return;
         }
-        PurchaseRequisition requisition = service.submitRequisition(productId, qty, requestedBy, reason);
-        out.println("Submitted " + requisition.id() + " for approval.");
+        out.print(ProcurementView.submitted(service.submitRequisition(productId, qty, requestedBy, reason)));
     }
 
     private void approveRequisition(ConsoleInput in, PrintStream out) {
@@ -198,10 +197,8 @@ public class ProcurementMenu implements ModuleMenu {
             return;
         }
         PurchaseRequisition requisition = service.approveRequisition(id, approver);
-        out.println("Approved " + requisition.id() + ". Draft purchase order " + requisition.purchaseOrderId()
-                + " created.");
-        service.findPurchaseOrder(requisition.purchaseOrderId())
-                .ifPresent(po -> out.print(ProcurementView.detail(po, service.listVendors())));
+        out.print(ProcurementView.approved(requisition, service.findPurchaseOrder(requisition.purchaseOrderId()),
+                service.listVendors()));
     }
 
     private void rejectRequisition(ConsoleInput in, PrintStream out) {
@@ -211,8 +208,7 @@ public class ProcurementMenu implements ModuleMenu {
         if (reason == null) {
             return;
         }
-        PurchaseRequisition requisition = service.rejectRequisition(id, rejecter, reason);
-        out.println("Rejected " + requisition.id() + ".");
+        out.print(ProcurementView.rejected(service.rejectRequisition(id, rejecter, reason)));
     }
 
     private void cancelPurchaseOrder(ConsoleInput in, PrintStream out) {

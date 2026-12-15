@@ -182,4 +182,46 @@ class ProcurementCommandsTest {
         commands.bill("PO-003");
         assertEquals("ERROR: PO-003 is already billed: BILL-002\n", output());
     }
+
+    @Test
+    @DisplayName("TC-PRO-42 UC4 commands: submit, self-approval refused, approve creates draft PO, reject, list")
+    void uc4Commands() {
+        lenient().when(inventoryService.findProduct("P-002")).thenReturn(Optional.of(
+                new Product("P-002", "RM-BRK-STL", "Steel Bracket", "Raw Material", "pcs", 30, 0, 50, 300)));
+
+        commands.submit("P-002", 100, "Aiman (Warehouse)", "Brackets for new racks");
+        assertEquals("Submitted PR-004 for approval.\n", output());
+
+        commands.approve("PR-004", "Aiman (Warehouse)");
+        assertEquals("ERROR: You cannot approve or reject your own requisition\n", output());
+
+        commands.approve("PR-004", "Farid (Manager)");
+        String approved = output();
+        assertTrue(approved.startsWith("Approved PR-004. Draft purchase order PO-007 created.\n"));
+        assertTrue(approved.contains("From requisition: PR-004"));
+
+        commands.reject("PR-001", "Farid (Manager)", "No budget this month");
+        assertEquals("Rejected PR-001.\n", output());
+
+        commands.requisitions();
+        String list = output();
+        assertTrue(list.contains("No budget this month"));
+        assertTrue(list.contains("PO-007"));
+    }
+
+    @Test
+    @DisplayName("TC-PRO-43 UC4 errors are printed: unknown product, qty 0, already decided, missing reason")
+    void uc4Errors() {
+        commands.submit("P-999", 5, "Aiman", "x");
+        assertEquals("ERROR: Unknown product: P-999\n", output());
+
+        commands.submit("P-001", 0, "Aiman", "x");
+        assertEquals("ERROR: Quantity must be greater than 0\n", output());
+
+        commands.approve("PR-002", "Farid (Manager)");
+        assertEquals("ERROR: PR-002 is already APPROVED\n", output());
+
+        commands.reject("PR-001", "Farid (Manager)", " ");
+        assertEquals("ERROR: Rejection reason is required\n", output());
+    }
 }

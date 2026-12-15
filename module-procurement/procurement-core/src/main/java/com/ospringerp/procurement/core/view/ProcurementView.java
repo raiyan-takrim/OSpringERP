@@ -162,6 +162,20 @@ public final class ProcurementView {
                 + vendorBill(bill);
     }
 
+    public static String submitted(PurchaseRequisition requisition) {
+        return "Submitted " + requisition.id() + " for approval.\n";
+    }
+
+    /** Approval message, followed by the draft purchase order it created. */
+    public static String approved(PurchaseRequisition requisition, Optional<PurchaseOrder> po, List<Vendor> vendors) {
+        return "Approved " + requisition.id() + ". Draft purchase order " + requisition.purchaseOrderId()
+                + " created.\n" + po.map(p -> detail(p, vendors)).orElse("");
+    }
+
+    public static String rejected(PurchaseRequisition requisition) {
+        return "Rejected " + requisition.id() + ".\n";
+    }
+
     static Map<String, String> vendorNames(List<Vendor> vendors) {
         return vendors.stream().collect(Collectors.toMap(Vendor::id, Vendor::name, (a, b) -> a));
     }
