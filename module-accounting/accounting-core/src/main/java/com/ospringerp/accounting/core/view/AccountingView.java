@@ -1,11 +1,16 @@
 package com.ospringerp.accounting.core.view;
 
 import com.ospringerp.accounting.api.Account;
+import com.ospringerp.accounting.api.BalanceSheet;
 import com.ospringerp.accounting.api.JournalEntry;
 import com.ospringerp.accounting.api.JournalLine;
 import com.ospringerp.accounting.api.LedgerLine;
+import com.ospringerp.accounting.api.ProfitAndLoss;
+import com.ospringerp.accounting.api.StatementLine;
 import com.ospringerp.accounting.api.TaxCalculation;
 import com.ospringerp.accounting.api.TaxCode;
+import com.ospringerp.accounting.api.TrialBalance;
+import com.ospringerp.accounting.api.TrialBalanceLine;
 import com.ospringerp.common.ConsoleTable;
 import com.ospringerp.common.Money;
 import java.util.HashMap;
@@ -98,10 +103,53 @@ public final class AccountingView {
                 account.type().debitNormal() ? "Dr" : "Cr") + table.render();
     }
 
+    // ------------------------------------------------------------------ UC-ACC-03 financial statements
+
+    public static String trialBalance(TrialBalance tb) {
+        ConsoleTable table = new ConsoleTable("Code", "Account", "Type", "Debit", "Credit");
+        for (TrialBalanceLine l : tb.lines()) {
+            table.addRow(l.accountCode(), l.accountName(), l.type(), blankIfZero(l.debit()), blankIfZero(l.credit()));
+        }
+        table.addRow("", "TOTAL", "", tb.totalDebit(), tb.totalCredit());
+        return "Trial balance as of " + tb.asOf() + NL + table.render()
+                + (tb.totalDebit().equals(tb.totalCredit()) ? "Debits equal credits." : "WARNING: debits do not equal credits!")
+                + NL;
+    }
+
+    public static String profitAndLoss(ProfitAndLoss pl) {
+        ConsoleTable table = new ConsoleTable("Code", "Account", "Amount");
+        section(table, "INCOME", pl.income(), "Total income", pl.totalIncome());
+        section(table, "EXPENSES", pl.expenses(), "Total expenses", pl.totalExpenses());
+        table.addRow("", pl.netProfit().isNegative() ? "NET LOSS" : "NET PROFIT", pl.netProfit());
+        return "Profit and loss " + pl.from() + " to " + pl.to() + NL + table.render();
+    }
+
+    public static String balanceSheet(BalanceSheet bs) {
+        ConsoleTable table = new ConsoleTable("Code", "Account", "Amount");
+        section(table, "ASSETS", bs.assets(), "Total assets", bs.totalAssets());
+        section(table, "LIABILITIES", bs.liabilities(), "Total liabilities", bs.totalLiabilities());
+        section(table, "EQUITY", bs.equity(), "Total equity", bs.totalEquity());
+        table.addRow("", "TOTAL LIABILITIES AND EQUITY", bs.totalLiabilitiesAndEquity());
+        return "Balance sheet as of " + bs.asOf() + NL + table.render()
+                + (bs.totalAssets().equals(bs.totalLiabilitiesAndEquity())
+                        ? "Assets equal liabilities plus equity." : "WARNING: the balance sheet does not balance!")
+                + NL;
+    }
+
     // ------------------------------------------------------------------ common
 
     public static String error(String message) {
         return "ERROR: " + message + NL;
+    }
+
+    /** Heading row, one row per line, then a total row. */
+    private static void section(ConsoleTable table, String heading, List<StatementLine> lines, String totalLabel,
+                                Money total) {
+        table.addRow("", heading, "");
+        for (StatementLine l : lines) {
+            table.addRow(l.accountCode(), "  " + l.accountName(), l.amount());
+        }
+        table.addRow("", totalLabel, total);
     }
 
     private static Money totalDebits(JournalEntry e) {

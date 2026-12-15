@@ -58,6 +58,10 @@ public class AccountingMenu implements ModuleMenu {
             out.println(" 10. Show journal entry");
             out.println(" 11. Account ledger");
             out.println(" 12. Post manual journal entry");
+            out.println(" Financial statements");
+            out.println(" 13. Trial balance");
+            out.println(" 14. Profit & loss");
+            out.println(" 15. Balance sheet");
             out.println("  0. Back");
             Integer choice = in.readInt("Choose: ");
             if (choice == null || choice == 0) {
@@ -76,6 +80,9 @@ public class AccountingMenu implements ModuleMenu {
                 case 10 -> showEntry(in, out);
                 case 11 -> ledger(in, out);
                 case 12 -> postManualEntry(in, out);
+                case 13 -> trialBalance(in, out);
+                case 14 -> profitAndLoss(in, out);
+                case 15 -> balanceSheet(in, out);
                 default -> out.println("Unknown option.");
             }
         }
@@ -168,6 +175,34 @@ public class AccountingMenu implements ModuleMenu {
         show(out, () -> AccountingView.posted(service.postJournalEntry(MANUAL_SOURCE,
                 AccountingInput.date(date, LocalDate.now()), description,
                 lines.stream().map(AccountingInput::journalLine).toList()), service.listAccounts()));
+    }
+
+    // ------------------------------------------------------------------ UC-ACC-03
+
+    private void trialBalance(ConsoleInput in, PrintStream out) {
+        String asOf = in.readLine("As of (yyyy-mm-dd, blank = today): ");
+        if (asOf != null) {
+            show(out, () -> AccountingView.trialBalance(
+                    service.trialBalance(AccountingInput.date(asOf, LocalDate.now()))));
+        }
+    }
+
+    private void profitAndLoss(ConsoleInput in, PrintStream out) {
+        LocalDate today = LocalDate.now();
+        String from = in.readLine("From (yyyy-mm-dd, blank = 1 January this year): ");
+        String to = from == null ? null : in.readLine("To (yyyy-mm-dd, blank = today): ");
+        if (to != null) {
+            show(out, () -> AccountingView.profitAndLoss(service.profitAndLoss(
+                    AccountingInput.date(from, today.withDayOfYear(1)), AccountingInput.date(to, today))));
+        }
+    }
+
+    private void balanceSheet(ConsoleInput in, PrintStream out) {
+        String asOf = in.readLine("As of (yyyy-mm-dd, blank = today): ");
+        if (asOf != null) {
+            show(out, () -> AccountingView.balanceSheet(
+                    service.balanceSheet(AccountingInput.date(asOf, LocalDate.now()))));
+        }
     }
 
     // ------------------------------------------------------------------ helpers

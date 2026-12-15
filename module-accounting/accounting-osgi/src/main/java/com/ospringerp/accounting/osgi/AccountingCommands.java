@@ -18,7 +18,8 @@ public class AccountingCommands {
     /** Command names registered as {@code osgi.command.function} by the activator. */
     static final String[] FUNCTIONS = {
             "list", "addaccount", "rename", "deactivate", "reactivate", "taxes", "addtax", "tax",
-            "journal", "entry", "ledger", "post"};
+            "journal", "entry", "ledger", "post",
+            "trialbalance", "pl", "bs"};
 
     /** Source document id of journal entries typed in by the accountant (same as the Spring menu). */
     private static final String MANUAL_SOURCE = "MANUAL";
@@ -98,6 +99,41 @@ public class AccountingCommands {
         show(() -> AccountingView.posted(service.postJournalEntry(MANUAL_SOURCE,
                 AccountingInput.date(date, LocalDate.now()), description,
                 Arrays.stream(lines).map(AccountingInput::journalLine).toList()), service.listAccounts()));
+    }
+
+    // ------------------------------------------------------------------ UC-ACC-03
+
+    /** {@code accounting:trialbalance} as of today. */
+    public void trialbalance() {
+        trialbalance("today");
+    }
+
+    /** {@code accounting:trialbalance 2026-11-30} */
+    public void trialbalance(String asOf) {
+        show(() -> AccountingView.trialBalance(service.trialBalance(AccountingInput.date(asOf, LocalDate.now()))));
+    }
+
+    /** {@code accounting:pl} profit and loss, year to date. */
+    public void pl() {
+        LocalDate today = LocalDate.now();
+        pl(today.withDayOfYear(1).toString(), today.toString());
+    }
+
+    /** {@code accounting:pl 2026-11-01 2026-11-30} profit and loss for a date range. */
+    public void pl(String from, String to) {
+        LocalDate today = LocalDate.now();
+        show(() -> AccountingView.profitAndLoss(service.profitAndLoss(
+                AccountingInput.date(from, today.withDayOfYear(1)), AccountingInput.date(to, today))));
+    }
+
+    /** {@code accounting:bs} balance sheet as of today. */
+    public void bs() {
+        bs("today");
+    }
+
+    /** {@code accounting:bs 2026-11-30} */
+    public void bs(String asOf) {
+        show(() -> AccountingView.balanceSheet(service.balanceSheet(AccountingInput.date(asOf, LocalDate.now()))));
     }
 
     // ------------------------------------------------------------------ helpers
