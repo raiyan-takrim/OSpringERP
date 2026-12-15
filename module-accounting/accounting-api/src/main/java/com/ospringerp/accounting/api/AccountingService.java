@@ -2,28 +2,71 @@ package com.ospringerp.accounting.api;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Accounting &amp; Financial Reporting - public service contract.
  * <p>
  * <b>FROZEN API</b> (see docs/api-contracts.md): methods marked "Contract" are used by other modules
- * and must not change without their agreement. The owner may ADD new methods freely.
+ * and must not change without their agreement. All other methods are used only by Accounting itself.
  * <p>
- * Owner: Md. Raiyan Takrim. Planned use cases (TODO):
+ * Owner: Md. Raiyan Takrim. Use cases:
  * <ul>
- *   <li>Manage chart of accounts, journals and taxes (CRUD)</li>
- *   <li>Post journal entries automatically from invoices and payments (Invoicing calls postJournalEntry)</li>
- *   <li>Monitor KPI dashboard</li>
- *   <li>Generate profit &amp; loss and balance sheet statements (from posted journal entries)</li>
- *   <li>Close and lock accounting periods (then reject postings into closed periods)</li>
- *   <li>Export financial reports to PDF/Excel</li>
+ *   <li>UC-ACC-01 Manage chart of accounts, journals and taxes</li>
+ *   <li>UC-ACC-02 Post journal entries automatically from invoices and payments (Invoicing calls postJournalEntry)</li>
+ *   <li>UC-ACC-03 Generate profit &amp; loss and balance sheet statements</li>
+ *   <li>UC-ACC-04 Monitor KPI dashboard</li>
+ *   <li>UC-ACC-05 Close and lock accounting periods</li>
+ *   <li>UC-ACC-06 Export financial reports to PDF/Excel</li>
  * </ul>
- * Uses no other module: KPIs and statements are built from Accounting's own journal entries.
+ * Uses no other module: balances, KPIs and statements are built from Accounting's own journal entries.
  */
 public interface AccountingService {
 
-    /** UC: list the chart of accounts, ordered by code (PLACEHOLDER - owner replaces). */
+    // ------------------------------------------------------------------ UC-ACC-01 chart of accounts
+
+    /** UC-ACC-01: the chart of accounts ordered by code, each with its current balance. */
     List<Account> listAccounts();
+
+    /** UC-ACC-01: one account with its current balance; empty if the code is unknown. */
+    Optional<Account> findAccount(String code);
+
+    /**
+     * UC-ACC-01: adds an active account with a zero balance.
+     *
+     * @param code 4 digits; the first digit must match the type (1 asset, 2 liability, 3 equity,
+     *             4 income, 5-9 expense)
+     * @throws IllegalArgumentException if the code is malformed or already used, the code does not match the
+     *         type, or the name is blank
+     */
+    Account addAccount(String code, String name, AccountType type);
+
+    /**
+     * UC-ACC-01: renames an account. Posted entries keep pointing to the same code.
+     *
+     * @throws AccountNotFoundException if the code is unknown
+     * @throws IllegalArgumentException if the new name is blank
+     */
+    Account renameAccount(String code, String newName);
+
+    /**
+     * UC-ACC-01: deactivates an account so it accepts no new postings. Its history is kept.
+     *
+     * @throws AccountNotFoundException if the code is unknown
+     * @throws IllegalStateException if it is a {@link StandardAccounts} code, already inactive, or its balance
+     *         is not zero
+     */
+    Account deactivateAccount(String code);
+
+    /**
+     * UC-ACC-01: makes an inactive account accept postings again.
+     *
+     * @throws AccountNotFoundException if the code is unknown
+     * @throws IllegalStateException if it is already active
+     */
+    Account reactivateAccount(String code);
+
+    // ------------------------------------------------------------------ UC-ACC-02 journal entries
 
     /**
      * Contract (Invoicing: when an invoice/bill is validated or a payment is registered).
@@ -35,6 +78,7 @@ public interface AccountingService {
      * @return the posted entry with its new id, e.g. "JE-001"
      * @throws IllegalArgumentException if there are fewer than 2 lines, a line does not have exactly one
      *         positive side (debit or credit), total debits != total credits, or an account code is unknown
+     *         or inactive
      */
     JournalEntry postJournalEntry(String sourceDocumentId, LocalDate date, String description,
                                   List<JournalLine> lines);
