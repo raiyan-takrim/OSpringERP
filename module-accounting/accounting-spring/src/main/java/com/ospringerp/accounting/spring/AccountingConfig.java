@@ -2,7 +2,9 @@ package com.ospringerp.accounting.spring;
 
 import com.ospringerp.accounting.api.AccountingService;
 import com.ospringerp.accounting.core.repository.AccountRepository;
+import com.ospringerp.accounting.core.repository.ClosedPeriodRepository;
 import com.ospringerp.accounting.core.repository.InMemoryAccountRepository;
+import com.ospringerp.accounting.core.repository.InMemoryClosedPeriodRepository;
 import com.ospringerp.accounting.core.repository.InMemoryJournalEntryRepository;
 import com.ospringerp.accounting.core.repository.InMemoryTaxCodeRepository;
 import com.ospringerp.accounting.core.repository.JournalEntryRepository;
@@ -41,10 +43,16 @@ public class AccountingConfig {
     }
 
     @Bean
+    public ClosedPeriodRepository accountingClosedPeriodRepository() {
+        return new InMemoryClosedPeriodRepository();
+    }
+
+    @Bean
     public AccountingService accountingService(AccountRepository accountingAccountRepository,
                                                JournalEntryRepository accountingJournalEntryRepository,
-                                               TaxCodeRepository accountingTaxCodeRepository) {
+                                               TaxCodeRepository accountingTaxCodeRepository,
+                                               ClosedPeriodRepository accountingClosedPeriodRepository) {
         return new AccountingServiceImpl(accountingAccountRepository, accountingJournalEntryRepository,
-                accountingTaxCodeRepository);
+                accountingTaxCodeRepository, accountingClosedPeriodRepository);
     }
 }

@@ -2,6 +2,7 @@ package com.ospringerp.accounting.core.service;
 
 import com.ospringerp.accounting.api.Account;
 import com.ospringerp.accounting.api.BalanceSheet;
+import com.ospringerp.accounting.api.ClosedPeriod;
 import com.ospringerp.accounting.api.AccountNotFoundException;
 import com.ospringerp.accounting.api.AccountType;
 import com.ospringerp.accounting.api.AccountingService;
@@ -9,6 +10,7 @@ import com.ospringerp.accounting.api.JournalEntry;
 import com.ospringerp.accounting.api.JournalLine;
 import com.ospringerp.accounting.api.KpiDashboard;
 import com.ospringerp.accounting.api.LedgerLine;
+import com.ospringerp.accounting.api.PeriodClosedException;
 import com.ospringerp.accounting.api.ProfitAndLoss;
 import com.ospringerp.accounting.api.StandardAccounts;
 import com.ospringerp.accounting.api.StatementLine;
@@ -17,6 +19,7 @@ import com.ospringerp.accounting.api.TaxCode;
 import com.ospringerp.accounting.api.TrialBalance;
 import com.ospringerp.accounting.api.TrialBalanceLine;
 import com.ospringerp.accounting.core.repository.AccountRepository;
+import com.ospringerp.accounting.core.repository.ClosedPeriodRepository;
 import com.ospringerp.accounting.core.repository.JournalEntryRepository;
 import com.ospringerp.accounting.core.repository.TaxCodeRepository;
 import com.ospringerp.common.IdGenerator;
@@ -25,6 +28,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -55,20 +59,22 @@ public class AccountingServiceImpl implements AccountingService {
     private final AccountRepository accounts;
     private final JournalEntryRepository journalEntries;
     private final TaxCodeRepository taxCodes;
+    private final ClosedPeriodRepository closedPeriods;
     private final Clock clock;
     private final IdGenerator journalEntryIds;
 
     public AccountingServiceImpl(AccountRepository accounts, JournalEntryRepository journalEntries,
-                                 TaxCodeRepository taxCodes) {
-        this(accounts, journalEntries, taxCodes, Clock.systemDefaultZone());
+                                 TaxCodeRepository taxCodes, ClosedPeriodRepository closedPeriods) {
+        this(accounts, journalEntries, taxCodes, closedPeriods, Clock.systemDefaultZone());
     }
 
     /** @param clock gives "today" (tests pass a fixed clock) */
     public AccountingServiceImpl(AccountRepository accounts, JournalEntryRepository journalEntries,
-                                 TaxCodeRepository taxCodes, Clock clock) {
+                                 TaxCodeRepository taxCodes, ClosedPeriodRepository closedPeriods, Clock clock) {
         this.accounts = Objects.requireNonNull(accounts, "accounts");
         this.journalEntries = Objects.requireNonNull(journalEntries, "journalEntries");
         this.taxCodes = Objects.requireNonNull(taxCodes, "taxCodes");
+        this.closedPeriods = Objects.requireNonNull(closedPeriods, "closedPeriods");
         this.clock = Objects.requireNonNull(clock, "clock");
         int lastUsed = (int) journalEntries.findAll().stream()
                 .filter(e -> e.id().startsWith(JOURNAL_PREFIX + "-")).count();
@@ -188,6 +194,9 @@ public class AccountingServiceImpl implements AccountingService {
         }
         if (date == null) {
             throw new IllegalArgumentException("A journal entry needs a date");
+        }
+        if (closedPeriods.findByPeriod(YearMonth.from(date)).isPresent()) {
+            throw new PeriodClosedException(YearMonth.from(date), date);
         }
         Money debits = Money.ZERO;
         Money credits = Money.ZERO;
@@ -332,6 +341,43 @@ public class AccountingServiceImpl implements AccountingService {
         return new KpiDashboard(from, to, pl.totalIncome(), pl.totalExpenses(), pl.netProfit(), netMargin,
                 cash, receivables, payables, currentAssets, currentLiabilities, currentRatio,
                 currentAssets.minus(currentLiabilities), entries, alerts);
+    }
+
+    // ------------------------------------------------------------------ period closing
+
+    @Override
+    public List<ClosedPeriod> listClosedPeriods() {
+        return closedPeriods.findAll();
+    }
+
+    @Override
+    public synchronized ClosedPeriod closePeriod(YearMonth period) {
+        if (period == null) {
+            throw new IllegalArgumentException("Period is required");
+        }
+        LocalDate today = LocalDate.now(clock);
+        if (!period.isBefore(YearMonth.from(today))) {
+            throw new IllegalStateException("Period " + period + " has not ended yet: only past months can be closed");
+        }
+        if (closedPeriods.findByPeriod(period).isPresent()) {
+            throw new IllegalStateException("Period " + period + " is already closed");
+        }
+        return closedPeriods.save(new ClosedPeriod(period, today));
+    }
+
+    @Override
+    public synchronized void reopenPeriod(YearMonth period) {
+        if (period == null) {
+            throw new IllegalArgumentException("Period is required");
+        }
+        if (closedPeriods.findByPeriod(period).isEmpty()) {
+            throw new IllegalStateException("Period " + period + " is not closed");
+        }
+        closedPeriods.findAll().stream().map(ClosedPeriod::period).filter(p -> p.isAfter(period)).reduce((a, b) -> b)
+                .ifPresent(latest -> {
+                    throw new IllegalStateException("A later period (" + latest + ") is closed: reopen it first");
+                });
+        closedPeriods.delete(period);
     }
 
     // ------------------------------------------------------------------ helpers

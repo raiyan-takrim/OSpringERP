@@ -3,6 +3,7 @@ package com.ospringerp.accounting.osgi;
 import com.ospringerp.accounting.api.AccountingService;
 import com.ospringerp.accounting.core.repository.AccountRepository;
 import com.ospringerp.accounting.core.repository.InMemoryAccountRepository;
+import com.ospringerp.accounting.core.repository.InMemoryClosedPeriodRepository;
 import com.ospringerp.accounting.core.repository.InMemoryJournalEntryRepository;
 import com.ospringerp.accounting.core.repository.InMemoryTaxCodeRepository;
 import com.ospringerp.accounting.core.repository.JournalEntryRepository;
@@ -31,7 +32,8 @@ public class AccountingActivator implements BundleActivator {
         JournalEntryRepository journalEntries = new InMemoryJournalEntryRepository();
         TaxCodeRepository taxCodes = new InMemoryTaxCodeRepository();
         AccountingSeedData.load(accounts, journalEntries, taxCodes);
-        AccountingService service = new AccountingServiceImpl(accounts, journalEntries, taxCodes);
+        AccountingService service = new AccountingServiceImpl(accounts, journalEntries, taxCodes,
+                new InMemoryClosedPeriodRepository());
 
         Dictionary<String, Object> props = new Hashtable<>();
         props.put("module", "accounting");

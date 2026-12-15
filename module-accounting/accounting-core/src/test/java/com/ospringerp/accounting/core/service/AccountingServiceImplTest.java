@@ -14,6 +14,7 @@ import com.ospringerp.accounting.api.AccountType;
 import com.ospringerp.accounting.api.JournalEntry;
 import com.ospringerp.accounting.api.JournalLine;
 import com.ospringerp.accounting.core.repository.InMemoryAccountRepository;
+import com.ospringerp.accounting.core.repository.InMemoryClosedPeriodRepository;
 import com.ospringerp.accounting.core.repository.InMemoryJournalEntryRepository;
 import com.ospringerp.accounting.core.repository.InMemoryTaxCodeRepository;
 import com.ospringerp.accounting.core.seed.AccountingSeedData;
@@ -47,7 +48,7 @@ class AccountingServiceImplTest {
         InMemoryTaxCodeRepository taxCodes = new InMemoryTaxCodeRepository();
         AccountingSeedData.load(accounts, journal, taxCodes);
         Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
-        return new AccountingServiceImpl(accounts, journal, taxCodes, clock);
+        return new AccountingServiceImpl(accounts, journal, taxCodes, new InMemoryClosedPeriodRepository(), clock);
     }
 
     static Money balanceOf(AccountingServiceImpl service, String code) {

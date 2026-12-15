@@ -3,6 +3,7 @@ package com.ospringerp.accounting.api;
 import com.ospringerp.common.Money;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
 
@@ -100,7 +101,7 @@ public interface AccountingService {
      * @return the posted entry with its new id, e.g. "JE-001"
      * @throws IllegalArgumentException if there are fewer than 2 lines, a line does not have exactly one
      *         positive side (debit or credit), total debits != total credits, or an account code is unknown
-     *         or inactive
+     *         or inactive; {@link PeriodClosedException} (a subtype) if the date is in a closed period
      */
     JournalEntry postJournalEntry(String sourceDocumentId, LocalDate date, String description,
                                   List<JournalLine> lines);
@@ -149,4 +150,26 @@ public interface AccountingService {
      * @throws IllegalArgumentException if a date is null or {@code from} is after {@code to}
      */
     KpiDashboard kpiDashboard(LocalDate from, LocalDate to);
+
+    // ------------------------------------------------------------------ UC-ACC-05 period closing
+
+    /** UC-ACC-05: closed periods, oldest first. */
+    List<ClosedPeriod> listClosedPeriods();
+
+    /**
+     * UC-ACC-05: closes (locks) a month. From then on {@link #postJournalEntry} rejects entries dated in it.
+     *
+     * @throws IllegalArgumentException if {@code period} is null
+     * @throws IllegalStateException if the month has not ended yet or is already closed
+     */
+    ClosedPeriod closePeriod(YearMonth period);
+
+    /**
+     * UC-ACC-05: reopens a closed month, e.g. to post a correction.
+     *
+     * @throws IllegalArgumentException if {@code period} is null
+     * @throws IllegalStateException if the month is not closed, or a later month is still closed
+     *         (reopen the latest one first)
+     */
+    void reopenPeriod(YearMonth period);
 }
