@@ -4,7 +4,9 @@ import com.ospringerp.accounting.api.AccountingService;
 import com.ospringerp.accounting.core.repository.AccountRepository;
 import com.ospringerp.accounting.core.repository.InMemoryAccountRepository;
 import com.ospringerp.accounting.core.repository.InMemoryJournalEntryRepository;
+import com.ospringerp.accounting.core.repository.InMemoryTaxCodeRepository;
 import com.ospringerp.accounting.core.repository.JournalEntryRepository;
+import com.ospringerp.accounting.core.repository.TaxCodeRepository;
 import com.ospringerp.accounting.core.seed.AccountingSeedData;
 import com.ospringerp.accounting.core.service.AccountingServiceImpl;
 import org.springframework.context.annotation.Bean;
@@ -32,8 +34,17 @@ public class AccountingConfig {
     }
 
     @Bean
+    public TaxCodeRepository accountingTaxCodeRepository() {
+        TaxCodeRepository repository = new InMemoryTaxCodeRepository();
+        AccountingSeedData.taxCodes().forEach(repository::save);
+        return repository;
+    }
+
+    @Bean
     public AccountingService accountingService(AccountRepository accountingAccountRepository,
-                                               JournalEntryRepository accountingJournalEntryRepository) {
-        return new AccountingServiceImpl(accountingAccountRepository, accountingJournalEntryRepository);
+                                               JournalEntryRepository accountingJournalEntryRepository,
+                                               TaxCodeRepository accountingTaxCodeRepository) {
+        return new AccountingServiceImpl(accountingAccountRepository, accountingJournalEntryRepository,
+                accountingTaxCodeRepository);
     }
 }

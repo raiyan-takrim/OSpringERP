@@ -1,5 +1,7 @@
 package com.ospringerp.accounting.api;
 
+import com.ospringerp.common.Money;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -65,6 +67,26 @@ public interface AccountingService {
      * @throws IllegalStateException if it is already active
      */
     Account reactivateAccount(String code);
+
+    /** UC-ACC-01: all tax codes, ordered by code. */
+    List<TaxCode> listTaxCodes();
+
+    /**
+     * UC-ACC-01: adds a tax code.
+     *
+     * @param code        2-12 characters: capital letters, digits and '-', e.g. "SST-10"
+     * @param ratePercent 0 to 100, at most 2 decimals
+     * @throws IllegalArgumentException if the code is malformed or already used, the description is blank,
+     *         or the rate is out of range
+     */
+    TaxCode addTaxCode(String code, String description, BigDecimal ratePercent);
+
+    /**
+     * UC-ACC-01: applies a tax code to a net amount (tax rounded half-up to the sen).
+     *
+     * @throws IllegalArgumentException if the tax code is unknown or the amount is negative
+     */
+    TaxCalculation calculateTax(String taxCode, Money netAmount);
 
     // ------------------------------------------------------------------ UC-ACC-02 journal entries
 

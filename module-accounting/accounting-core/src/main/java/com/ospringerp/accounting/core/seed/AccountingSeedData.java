@@ -6,9 +6,12 @@ import static com.ospringerp.accounting.api.JournalLine.debit;
 import com.ospringerp.accounting.api.Account;
 import com.ospringerp.accounting.api.AccountType;
 import com.ospringerp.accounting.api.JournalEntry;
+import com.ospringerp.accounting.api.TaxCode;
 import com.ospringerp.accounting.core.repository.AccountRepository;
 import com.ospringerp.accounting.core.repository.JournalEntryRepository;
+import com.ospringerp.accounting.core.repository.TaxCodeRepository;
 import com.ospringerp.common.Money;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -55,10 +58,22 @@ public final class AccountingSeedData {
                         "6000", "1000", "2500.00"));
     }
 
-    /** Loads the chart of accounts and the seeded journal entries. */
-    public static void load(AccountRepository accounts, JournalEntryRepository journalEntries) {
+    /** Malaysian Sales and Service Tax (SST) rates. */
+    public static List<TaxCode> taxCodes() {
+        return List.of(
+                new TaxCode("EXEMPT", "Exempt / not taxable", new BigDecimal("0.00")),
+                new TaxCode("SST-5", "Sales tax 5%", new BigDecimal("5.00")),
+                new TaxCode("SST-10", "Sales tax 10%", new BigDecimal("10.00")),
+                new TaxCode("ST-6", "Service tax 6%", new BigDecimal("6.00")),
+                new TaxCode("ST-8", "Service tax 8%", new BigDecimal("8.00")));
+    }
+
+    /** Loads the chart of accounts, the seeded journal entries and the tax codes. */
+    public static void load(AccountRepository accounts, JournalEntryRepository journalEntries,
+                            TaxCodeRepository taxCodes) {
         accounts().forEach(accounts::save);
         journalEntries().forEach(journalEntries::save);
+        taxCodes().forEach(taxCodes::save);
     }
 
     private static JournalEntry entry(String id, String date, String source, String description,

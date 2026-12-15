@@ -7,10 +7,15 @@ import com.ospringerp.accounting.api.AccountingService;
 import com.ospringerp.accounting.api.JournalEntry;
 import com.ospringerp.accounting.api.JournalLine;
 import com.ospringerp.accounting.api.StandardAccounts;
+import com.ospringerp.accounting.api.TaxCalculation;
+import com.ospringerp.accounting.api.TaxCode;
 import com.ospringerp.accounting.core.repository.AccountRepository;
 import com.ospringerp.accounting.core.repository.JournalEntryRepository;
+import com.ospringerp.accounting.core.repository.TaxCodeRepository;
 import com.ospringerp.common.IdGenerator;
 import com.ospringerp.common.Money;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -30,6 +35,8 @@ public class AccountingServiceImpl implements AccountingService {
 
     private static final String JOURNAL_PREFIX = "JE";
     private static final Pattern ACCOUNT_CODE = Pattern.compile("\\d{4}");
+    private static final Pattern TAX_CODE = Pattern.compile("[A-Z0-9-]{2,12}");
+    private static final BigDecimal HUNDRED_PERCENT = BigDecimal.valueOf(100);
     /** Invoicing posts to these codes, so they must always exist and stay active. */
     private static final Set<String> STANDARD_ACCOUNTS = Set.of(StandardAccounts.CASH_AT_BANK,
             StandardAccounts.ACCOUNTS_RECEIVABLE, StandardAccounts.ACCOUNTS_PAYABLE,
@@ -37,17 +44,21 @@ public class AccountingServiceImpl implements AccountingService {
 
     private final AccountRepository accounts;
     private final JournalEntryRepository journalEntries;
+    private final TaxCodeRepository taxCodes;
     private final Clock clock;
     private final IdGenerator journalEntryIds;
 
-    public AccountingServiceImpl(AccountRepository accounts, JournalEntryRepository journalEntries) {
-        this(accounts, journalEntries, Clock.systemDefaultZone());
+    public AccountingServiceImpl(AccountRepository accounts, JournalEntryRepository journalEntries,
+                                 TaxCodeRepository taxCodes) {
+        this(accounts, journalEntries, taxCodes, Clock.systemDefaultZone());
     }
 
     /** @param clock gives "today" (tests pass a fixed clock) */
-    public AccountingServiceImpl(AccountRepository accounts, JournalEntryRepository journalEntries, Clock clock) {
+    public AccountingServiceImpl(AccountRepository accounts, JournalEntryRepository journalEntries,
+                                 TaxCodeRepository taxCodes, Clock clock) {
         this.accounts = Objects.requireNonNull(accounts, "accounts");
         this.journalEntries = Objects.requireNonNull(journalEntries, "journalEntries");
+        this.taxCodes = Objects.requireNonNull(taxCodes, "taxCodes");
         this.clock = Objects.requireNonNull(clock, "clock");
         int lastUsed = (int) journalEntries.findAll().stream()
                 .filter(e -> e.id().startsWith(JOURNAL_PREFIX + "-")).count();
@@ -116,6 +127,45 @@ public class AccountingServiceImpl implements AccountingService {
             throw new IllegalStateException("Account " + code + " is already active");
         }
         return withCurrentBalance(accounts.save(account.withActive(true)));
+    }
+
+    // ------------------------------------------------------------------ tax codes
+
+    @Override
+    public List<TaxCode> listTaxCodes() {
+        return taxCodes.findAll();
+    }
+
+    @Override
+    public synchronized TaxCode addTaxCode(String code, String description, BigDecimal ratePercent) {
+        if (code == null || !TAX_CODE.matcher(code).matches()) {
+            throw new IllegalArgumentException(
+                    "Tax code must be 2-12 capital letters, digits or '-', e.g. SST-10: " + code);
+        }
+        if (taxCodes.findByCode(code).isPresent()) {
+            throw new IllegalArgumentException("Tax code already exists: " + code);
+        }
+        if (description == null || description.isBlank()) {
+            throw new IllegalArgumentException("Tax code description is required");
+        }
+        if (ratePercent == null || ratePercent.signum() < 0 || ratePercent.compareTo(HUNDRED_PERCENT) > 0
+                || ratePercent.stripTrailingZeros().scale() > 2) {
+            throw new IllegalArgumentException("Tax rate must be between 0 and 100 with at most 2 decimals: "
+                    + ratePercent);
+        }
+        return taxCodes.save(new TaxCode(code, description.trim(), ratePercent.setScale(2, RoundingMode.UNNECESSARY)));
+    }
+
+    @Override
+    public TaxCalculation calculateTax(String taxCode, Money netAmount) {
+        TaxCode tax = taxCodes.findByCode(taxCode)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown tax code: " + taxCode));
+        if (netAmount == null || netAmount.isNegative()) {
+            throw new IllegalArgumentException("Net amount must be zero or more: " + netAmount);
+        }
+        Money taxAmount = new Money(netAmount.amount().multiply(tax.ratePercent())
+                .divide(HUNDRED_PERCENT, 2, RoundingMode.HALF_UP));
+        return new TaxCalculation(tax, netAmount, taxAmount, netAmount.plus(taxAmount));
     }
 
     // ------------------------------------------------------------------ journal entries
