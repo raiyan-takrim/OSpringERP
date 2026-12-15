@@ -1,0 +1,46 @@
+# Test cases: Invoicing & Payments
+
+Owner: Kristern Lim Yu Xi. Copied from `test-case-template.md`.
+
+- **Spring result:** "Pass" means the JUnit test passed (`.\mvnw.cmd clean install`, 2026-12-15). The main flows and
+  errors were also run through the Spring menu, with scripted input.
+- **OSGi result:** only `invoicing:list` exists so far; the other Gogo commands are a later stage. "-" = not run.
+- **Screenshots:** not taken yet. "n/a" = only testable in a unit test.
+- **Spring menu path:** main menu `4` (Invoicing & Payments), then the option number shown in Steps.
+- **Seed data:** INV-001 (OPEN), INV-002 (PAID), BILL-001 (OPEN).
+- **Unit tests:** `InvoicingServiceImplTest`, with Accounting mocked; "today" = 2026-12-14.
+
+Run the unit tests only:
+
+```powershell
+.\mvnw.cmd -pl module-invoicing/invoicing-core -am test
+```
+
+## Module: Invoicing & Payments
+
+### UC-IVC-01 Manage customer invoices and vendor bills
+
+| TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
+|---|---|---|---|---|---|---|---|---|
+| TC-IVC-01 | List all | Seed data loaded | Option 1 | BILL-001, INV-001, INV-002 | Pass | Pass (`invoicing:list`) | `listReturnsSeedData` | |
+| TC-IVC-02 | Create customer invoice | SO-002 not invoiced | Option 5: SO-002, C-002, Syarikat Pejabat Moden, 2520.00 | "Created INV-003 (DRAFT)", due today + 30 | Pass | - | `createCustomerInvoice` | |
+| TC-IVC-03 | Create vendor bill | PO-002 not billed | Option 6: PO-002, V-002, Besi Kuat Hardware, 1350 | "Created BILL-002 (DRAFT)" | Pass | - | `createVendorBill` | |
+| TC-IVC-04 | Create (invalid) | - | Amount 0; SO-003 again | "Amount must be positive"; "SO-003 already has an invoice" | Pass | - | `rejectsInvalid` | |
+| TC-IVC-05 | Outstanding total per partner | - | (unit test only) | C-003 RM 5,840.00; C-001 RM 0.00 | Pass | - | `outstandingAmount` | n/a |
+| TC-IVC-06 | List by type | Seed data loaded | Option 2; option 3 | INV-001 and INV-002; BILL-001 | Pass | - | `listByType` | |
+| TC-IVC-07 | View | - | Option 4: INV-001; INV-999 | INV-001 details; "Unknown invoice: INV-999" | Pass | - | `findInvoice` | |
+| TC-IVC-08 | Edit draft | INV-003 DRAFT | Option 7: INV-003, new amount, earlier date | Amount and date updated; due date still 30 days later | Pass | - | `updateDraft` | |
+| TC-IVC-09 | Edit (invalid) | - | Option 7: INV-001 (OPEN); future date; amount 0 or negative; INV-999 | Error message; invoice unchanged | Pass | - | `updateDraftInvalid` | |
+| TC-IVC-10 | Cancel draft | INV-003 DRAFT | Option 8: INV-003; then option 5 for SO-002 again | INV-003 CANCELLED, original amount kept, Due shows "-"; new invoice is INV-004 | Pass | - | `cancelDraft`, `InvoicingViewTest` | |
+| TC-IVC-11 | Cancel (invalid) | - | Option 8: INV-001 (OPEN), INV-002 (PAID), INV-003 twice, INV-999 | "only DRAFT invoices can be cancelled"; unknown invoice error | Pass | - | `cancelInvalid` | |
+| TC-IVC-12 | Create with missing values | - | (unit test only; the menu asks again if blank) | Error; nothing saved | Pass | - | `createRequiresText` | n/a |
+
+---
+
+# User acceptance testing (UAT)
+
+Performed by a team member who is **not** the module owner, acting as the end user.
+
+| UAT ID | Scenario (business language) | Tester | Runtime | Steps | Expected | Actual | Pass/Fail | Date | Comments |
+|---|---|---|---|---|---|---|---|---|---|
+| UAT-IVC-01 | A clerk invoices an order, corrects the amount, then cancels the invoice | | Spring | Invoicing > 5 (SO-002), 7, 8 | Draft created, updated, then CANCELLED | | | | |

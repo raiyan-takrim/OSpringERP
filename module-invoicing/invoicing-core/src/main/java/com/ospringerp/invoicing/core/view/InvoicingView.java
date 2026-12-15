@@ -2,6 +2,8 @@ package com.ospringerp.invoicing.core.view;
 
 import com.ospringerp.common.ConsoleTable;
 import com.ospringerp.invoicing.api.Invoice;
+import com.ospringerp.invoicing.api.InvoiceStatus;
+import com.ospringerp.invoicing.api.InvoiceType;
 import java.util.List;
 
 /** All Invoicing console output, shared by the Spring menu and the Gogo commands. */
@@ -11,11 +13,37 @@ public final class InvoicingView {
     }
 
     public static String list(List<Invoice> items) {
+        return list("Invoices and bills", items);
+    }
+
+    /** Only customer invoices or only vendor bills. */
+    public static String list(InvoiceType type, List<Invoice> items) {
+        return list(type == InvoiceType.CUSTOMER_INVOICE ? "Customer invoices" : "Vendor bills", items);
+    }
+
+    /** All fields of one invoice or bill. */
+    public static String detail(Invoice e) {
+        boolean customer = e.type() == InvoiceType.CUSTOMER_INVOICE;
+        return (customer ? "Customer invoice " : "Vendor bill ") + e.id() + " [" + e.status() + "]\n"
+                + (customer ? "Customer:     " : "Vendor:       ") + e.partnerId() + " " + e.partnerName() + "\n"
+                + "Source:       " + e.sourceDocumentId() + "\n"
+                + "Invoice date: " + e.invoiceDate() + "   Due: " + e.dueDate() + "\n"
+                + "Amount:       " + e.amount() + "\n"
+                + "Paid:         " + e.amountPaid() + "\n"
+                + "Amount due:   " + due(e) + "\n";
+    }
+
+    /** "-" for a cancelled invoice: RM 0.00 would look fully paid, the full amount would look still owed. */
+    private static String due(Invoice e) {
+        return e.status() == InvoiceStatus.CANCELLED ? "-" : e.amountDue().toString();
+    }
+
+    private static String list(String title, List<Invoice> items) {
         ConsoleTable table = new ConsoleTable("ID", "Type", "Source", "Partner", "Due Date", "Status", "Amount", "Due");
         for (Invoice e : items) {
             table.addRow(e.id(), e.type(), e.sourceDocumentId(), e.partnerId() + " " + e.partnerName(),
-                    e.dueDate(), e.status(), e.amount(), e.amountDue());
+                    e.dueDate(), e.status(), e.amount(), due(e));
         }
-        return "Invoices [PLACEHOLDER - owner replaces]\n" + table.render();
+        return title + "\n" + table.render();
     }
 }
