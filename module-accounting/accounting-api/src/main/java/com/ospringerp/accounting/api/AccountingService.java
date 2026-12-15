@@ -104,4 +104,17 @@ public interface AccountingService {
      */
     JournalEntry postJournalEntry(String sourceDocumentId, LocalDate date, String description,
                                   List<JournalLine> lines);
+
+    /** UC-ACC-02: all posted journal entries, ordered by id (= posting order). */
+    List<JournalEntry> listJournalEntries();
+
+    /** UC-ACC-02: one journal entry; empty if the id is unknown. */
+    Optional<JournalEntry> findJournalEntry(String entryId);
+
+    /**
+     * UC-ACC-02: the general ledger of one account: every posting to it in date order, with a running balance.
+     *
+     * @throws AccountNotFoundException if the code is unknown
+     */
+    List<LedgerLine> ledger(String accountCode);
 }

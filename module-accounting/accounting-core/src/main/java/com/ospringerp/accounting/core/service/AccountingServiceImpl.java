@@ -6,6 +6,7 @@ import com.ospringerp.accounting.api.AccountType;
 import com.ospringerp.accounting.api.AccountingService;
 import com.ospringerp.accounting.api.JournalEntry;
 import com.ospringerp.accounting.api.JournalLine;
+import com.ospringerp.accounting.api.LedgerLine;
 import com.ospringerp.accounting.api.StandardAccounts;
 import com.ospringerp.accounting.api.TaxCalculation;
 import com.ospringerp.accounting.api.TaxCode;
@@ -18,6 +19,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -197,6 +200,37 @@ public class AccountingServiceImpl implements AccountingService {
             throw new IllegalArgumentException("Entry is not balanced: debits " + debits + ", credits " + credits);
         }
         return journalEntries.save(new JournalEntry(journalEntryIds.next(), date, sourceDocumentId, description, lines));
+    }
+
+    @Override
+    public List<JournalEntry> listJournalEntries() {
+        return journalEntries.findAll();
+    }
+
+    @Override
+    public Optional<JournalEntry> findJournalEntry(String entryId) {
+        return journalEntries.findById(entryId);
+    }
+
+    @Override
+    public List<LedgerLine> ledger(String accountCode) {
+        Account account = requireAccount(accountCode);
+        List<JournalEntry> entries = journalEntries.findAll().stream()
+                .sorted(Comparator.comparing(JournalEntry::date).thenComparing(JournalEntry::id))
+                .toList();
+        List<LedgerLine> ledger = new ArrayList<>();
+        Money running = Money.ZERO;
+        for (JournalEntry entry : entries) {
+            for (JournalLine line : entry.lines()) {
+                if (line.accountCode().equals(accountCode)) {
+                    Money change = line.debit().minus(line.credit());
+                    running = account.type().debitNormal() ? running.plus(change) : running.minus(change);
+                    ledger.add(new LedgerLine(entry.date(), entry.id(), entry.sourceDocumentId(),
+                            entry.description(), line.debit(), line.credit(), running));
+                }
+            }
+        }
+        return ledger;
     }
 
     // ------------------------------------------------------------------ helpers
