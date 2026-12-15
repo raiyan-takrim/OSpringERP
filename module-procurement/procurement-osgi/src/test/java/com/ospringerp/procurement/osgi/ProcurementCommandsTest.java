@@ -29,6 +29,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -223,5 +224,25 @@ class ProcurementCommandsTest {
 
         commands.reject("PR-001", "Farid (Manager)", " ");
         assertEquals("ERROR: Rejection reason is required\n", output());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-44 UC5 command: reorder creates a draft PO for P-005, skips P-002; running again creates none")
+    void uc5Commands() {
+        Product steelBracket = new Product("P-002", "RM-BRK-STL", "Steel Bracket", "Raw Material", "pcs", 30, 0, 50, 300);
+        Product diningTable = new Product("P-005", "FG-TBL-DIN", "Dining Table 6-Seat", "Finished Good", "pcs", 5, 2, 4, 20);
+        when(inventoryService.lowStockProducts()).thenReturn(List.of(steelBracket, diningTable));
+        when(inventoryService.findProduct("P-005")).thenReturn(Optional.of(diningTable));
+
+        commands.reorder();
+        String first = output();
+        assertTrue(first.startsWith("Created 1 draft purchase order(s):\nPurchase order PO-007 [DRAFT]"));
+        assertTrue(first.contains("Total: RM 18,700.00"));
+        assertTrue(first.contains("  - P-002 Steel Bracket: already on open purchase order PO-002\n"));
+
+        commands.reorder();
+        String second = output();
+        assertTrue(second.startsWith("No new purchase orders created.\n"));
+        assertTrue(second.contains("P-005 Dining Table 6-Seat: already on open purchase order PO-007"));
     }
 }

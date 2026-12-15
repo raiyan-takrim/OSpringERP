@@ -26,6 +26,7 @@ public class ProcurementCommands {
         "confirm", "receive",                                // UC2
         "bill",                                              // UC3
         "requisitions", "submit", "approve", "reject",       // UC4
+        "reorder",                                           // UC5
         "vendors"
     };
 
@@ -66,6 +67,7 @@ public class ProcurementCommands {
                   procurement:approve PR-004 "Farid (Manager)"           [12] approve: creates a draft PO
                   procurement:reject PR-001 "Farid (Manager)" "No budget this month"
                                                                          [13] reject with a reason
+                  procurement:reorder                                    [14] draft POs for low-stock items
                   procurement:vendors                                    [16] vendors and supplier price list
                 """);
     }
@@ -157,6 +159,13 @@ public class ProcurementCommands {
     /** {@code procurement:reject PR-001 "Farid (Manager)" "No budget this month"} */
     public void reject(String requisitionId, String rejectedBy, String reason) {
         run(() -> ProcurementView.rejected(service.rejectRequisition(requisitionId, rejectedBy, reason)));
+    }
+
+    // ---------- UC5 Generate draft purchase orders for low-stock items ----------
+
+    /** {@code procurement:reorder} */
+    public void reorder() {
+        run(() -> ProcurementView.lowStockReorder(service.generateLowStockPurchaseOrders(), service.listVendors()));
     }
 
     // ---------- Vendors and supplier price list ----------
