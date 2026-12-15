@@ -8,6 +8,7 @@ import com.ospringerp.common.console.ConsoleInput;
 import com.ospringerp.common.console.ModuleMenu;
 import java.io.PrintStream;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -63,6 +64,10 @@ public class AccountingMenu implements ModuleMenu {
             out.println(" 14. Profit & loss");
             out.println(" 15. Balance sheet");
             out.println(" 16. KPI dashboard");
+            out.println(" Period closing");
+            out.println(" 17. List closed periods");
+            out.println(" 18. Close period");
+            out.println(" 19. Reopen period");
             out.println("  0. Back");
             Integer choice = in.readInt("Choose: ");
             if (choice == null || choice == 0) {
@@ -85,6 +90,9 @@ public class AccountingMenu implements ModuleMenu {
                 case 14 -> profitAndLoss(in, out);
                 case 15 -> balanceSheet(in, out);
                 case 16 -> kpiDashboard(in, out);
+                case 17 -> out.print(AccountingView.closedPeriods(service.listClosedPeriods()));
+                case 18 -> closePeriod(in, out, true);
+                case 19 -> closePeriod(in, out, false);
                 default -> out.println("Unknown option.");
             }
         }
@@ -216,6 +224,22 @@ public class AccountingMenu implements ModuleMenu {
         if (to != null) {
             show(out, () -> AccountingView.kpiDashboard(service.kpiDashboard(
                     AccountingInput.date(from, today.withDayOfYear(1)), AccountingInput.date(to, today))));
+        }
+    }
+
+    // ------------------------------------------------------------------ UC-ACC-05
+
+    private void closePeriod(ConsoleInput in, PrintStream out, boolean close) {
+        String period = in.readRequired("Period (yyyy-mm, e.g. 2026-11): ");
+        if (period != null) {
+            show(out, () -> {
+                YearMonth month = AccountingInput.month(period);
+                if (close) {
+                    return AccountingView.periodClosed(service.closePeriod(month));
+                }
+                service.reopenPeriod(month);
+                return AccountingView.periodReopened(month);
+            });
         }
     }
 

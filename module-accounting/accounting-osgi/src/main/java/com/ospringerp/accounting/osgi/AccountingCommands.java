@@ -5,6 +5,7 @@ import com.ospringerp.accounting.api.AccountingService;
 import com.ospringerp.accounting.core.view.AccountingInput;
 import com.ospringerp.accounting.core.view.AccountingView;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.Arrays;
 import java.util.function.Supplier;
 
@@ -19,7 +20,8 @@ public class AccountingCommands {
     static final String[] FUNCTIONS = {
             "list", "addaccount", "rename", "deactivate", "reactivate", "taxes", "addtax", "tax",
             "journal", "entry", "ledger", "post",
-            "trialbalance", "pl", "bs", "kpi"};
+            "trialbalance", "pl", "bs", "kpi",
+            "periods", "close", "reopen"};
 
     /** Source document id of journal entries typed in by the accountant (same as the Spring menu). */
     private static final String MANUAL_SOURCE = "MANUAL";
@@ -149,6 +151,27 @@ public class AccountingCommands {
         LocalDate today = LocalDate.now();
         show(() -> AccountingView.kpiDashboard(service.kpiDashboard(
                 AccountingInput.date(from, today.withDayOfYear(1)), AccountingInput.date(to, today))));
+    }
+
+    // ------------------------------------------------------------------ UC-ACC-05
+
+    /** {@code accounting:periods} closed periods. */
+    public void periods() {
+        show(() -> AccountingView.closedPeriods(service.listClosedPeriods()));
+    }
+
+    /** {@code accounting:close 2026-11} */
+    public void close(String period) {
+        show(() -> AccountingView.periodClosed(service.closePeriod(AccountingInput.month(period))));
+    }
+
+    /** {@code accounting:reopen 2026-11} */
+    public void reopen(String period) {
+        show(() -> {
+            YearMonth month = AccountingInput.month(period);
+            service.reopenPeriod(month);
+            return AccountingView.periodReopened(month);
+        });
     }
 
     // ------------------------------------------------------------------ helpers

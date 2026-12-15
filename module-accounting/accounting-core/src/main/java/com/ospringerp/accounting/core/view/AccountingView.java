@@ -2,6 +2,7 @@ package com.ospringerp.accounting.core.view;
 
 import com.ospringerp.accounting.api.Account;
 import com.ospringerp.accounting.api.BalanceSheet;
+import com.ospringerp.accounting.api.ClosedPeriod;
 import com.ospringerp.accounting.api.JournalEntry;
 import com.ospringerp.accounting.api.JournalLine;
 import com.ospringerp.accounting.api.KpiDashboard;
@@ -14,6 +15,7 @@ import com.ospringerp.accounting.api.TrialBalance;
 import com.ospringerp.accounting.api.TrialBalanceLine;
 import com.ospringerp.common.ConsoleTable;
 import com.ospringerp.common.Money;
+import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -162,6 +164,24 @@ public final class AccountingView {
             k.alerts().forEach(a -> sb.append("  ! ").append(a).append(NL));
         }
         return sb.toString();
+    }
+
+    // ------------------------------------------------------------------ UC-ACC-05 period closing
+
+    public static String closedPeriods(List<ClosedPeriod> periods) {
+        ConsoleTable table = new ConsoleTable("Period", "Closed on");
+        for (ClosedPeriod p : periods) {
+            table.addRow(p.period(), p.closedOn());
+        }
+        return "Closed accounting periods (postings are locked)" + NL + table.render();
+    }
+
+    public static String periodClosed(ClosedPeriod p) {
+        return "Period " + p.period() + " closed on " + p.closedOn() + ". Postings dated in it are now rejected." + NL;
+    }
+
+    public static String periodReopened(YearMonth period) {
+        return "Period " + period + " reopened. Postings dated in it are accepted again." + NL;
     }
 
     // ------------------------------------------------------------------ common
