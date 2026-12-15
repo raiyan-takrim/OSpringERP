@@ -4,6 +4,7 @@ import com.ospringerp.accounting.api.AccountingService;
 import com.ospringerp.accounting.core.repository.InMemoryAccountRepository;
 import com.ospringerp.accounting.core.repository.InMemoryJournalEntryRepository;
 import com.ospringerp.accounting.core.repository.AccountRepository;
+import com.ospringerp.accounting.core.repository.JournalEntryRepository;
 import com.ospringerp.accounting.core.seed.AccountingSeedData;
 import com.ospringerp.accounting.core.service.AccountingServiceImpl;
 import java.util.Dictionary;
@@ -24,9 +25,10 @@ public class AccountingActivator implements BundleActivator {
 
     @Override
     public void start(BundleContext context) {
-        AccountRepository repository = new InMemoryAccountRepository();
-        AccountingSeedData.load(repository);
-        AccountingService service = new AccountingServiceImpl(repository, new InMemoryJournalEntryRepository());
+        AccountRepository accounts = new InMemoryAccountRepository();
+        JournalEntryRepository journalEntries = new InMemoryJournalEntryRepository();
+        AccountingSeedData.load(accounts, journalEntries);
+        AccountingService service = new AccountingServiceImpl(accounts, journalEntries);
 
         Dictionary<String, Object> props = new Hashtable<>();
         props.put("module", "accounting");
