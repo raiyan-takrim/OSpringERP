@@ -2,7 +2,8 @@
 
 Owner: Alysha Hannani. Copied from `use-case-description-template.md`.
 Spring entry point: main menu `2` (Procurement Management), then the option shown.
-OSGi entry points: only `procurement:list` so far; the other Gogo commands are a later stage.
+OSGi entry points: Gogo commands `procurement:<name>` with the same output as Spring; `procurement:usage` lists them all.
+Names with spaces or `( )` go in double quotes, e.g. `"Farid (Manager)"`.
 
 **Actors**
 
@@ -12,7 +13,7 @@ OSGi entry points: only `procurement:list` so far; the other Gogo commands are a
 | Warehouse Clerk | Receives goods; submits requisitions |
 | Requester | Any staff member who submits a purchase requisition |
 | Procurement Manager | Approves or rejects requisitions; re-orders low stock; reviews vendor ratings |
-| Inventory module | Secondary actor via `InventoryService`: product lookup, `receiveStock`, `lowStockProducts` |
+| Inventory module | Secondary actor via `InventoryService`: product lookup, `receiveStock`, `lowStockProducts`. In OSGi, Procurement is only available while this service is registered |
 | Invoicing module | Secondary actor via `InvoicingService`: `createVendorBill`, `findInvoiceBySource` |
 
 **Purchase order lifecycle:** `DRAFT -> CONFIRMED -> PARTIALLY_RECEIVED -> RECEIVED -> BILLED`, or `CANCELLED`
@@ -33,7 +34,7 @@ OSGi entry points: only `procurement:list` so far; the other Gogo commands are a
 | **Pre-conditions** | Vendor exists and sells the products (supplier price list). |
 | **Post-conditions (success)** | Create: new DRAFT PO saved. Edit: lines and total updated. Delete: PO removed. Cancel: PO CANCELLED. |
 | **Post-conditions (failure)** | Nothing saved or changed; error message shown. |
-| **Trigger** | Options 1 (list), 2 (view), 3 (create), 4 (edit), 5 (delete), 6 (cancel). |
+| **Trigger** | Options 1 (list), 2 (view), 3 (create), 4 (edit), 5 (delete), 6 (cancel); OSGi: `procurement:create V-001 P-001 10 P-003 4` etc. |
 
 **Main flow (create)**
 
@@ -55,7 +56,7 @@ OSGi entry points: only `procurement:list` so far; the other Gogo commands are a
 
 **Business rules:** total = sum of qty x unit price; expected date = order date + longest lead time.
 **Includes / extends:** <<include>> Look up product (Inventory)
-**Spring entry point:** `ProcurementMenu` options 1-6 &nbsp;|&nbsp; **OSGi entry point:** `procurement:list` (list only)
+**Spring entry point:** `ProcurementMenu` options 1-6 &nbsp;|&nbsp; **OSGi entry point:** `procurement:list`, `view`, `create`, `edit`, `delete`, `cancel`
 
 ---
 
@@ -72,7 +73,7 @@ OSGi entry points: only `procurement:list` so far; the other Gogo commands are a
 | **Pre-conditions** | Confirm: PO is DRAFT. Receive: PO is CONFIRMED or PARTIALLY_RECEIVED. |
 | **Post-conditions (success)** | Confirm: CONFIRMED, expected date = today + lead time. Receive: stock increased in Inventory; PO PARTIALLY_RECEIVED, or RECEIVED with today's date. |
 | **Post-conditions (failure)** | PO and stock unchanged; error message shown. |
-| **Trigger** | Option 7 (confirm), option 8 (receive goods). |
+| **Trigger** | Option 7 (confirm), option 8 (receive goods); OSGi: `procurement:confirm PO-002`, `procurement:receive PO-005 P-004 8` or `procurement:receive PO-005`. |
 
 **Main flow (receive)**
 
@@ -91,7 +92,7 @@ OSGi entry points: only `procurement:list` so far; the other Gogo commands are a
 
 **Business rules:** the vendor's lead time starts when the PO is confirmed. The received date is used for the vendor rating (UC-PRO-06).
 **Includes / extends:** <<include>> Receive stock (Inventory)
-**Spring entry point:** `ProcurementMenu` options 7, 8 &nbsp;|&nbsp; **OSGi entry point:** (later stage)
+**Spring entry point:** `ProcurementMenu` options 7, 8 &nbsp;|&nbsp; **OSGi entry point:** `procurement:confirm`, `procurement:receive`
 
 ---
 
@@ -108,7 +109,7 @@ OSGi entry points: only `procurement:list` so far; the other Gogo commands are a
 | **Pre-conditions** | PO is RECEIVED and has no bill yet. |
 | **Post-conditions (success)** | DRAFT vendor bill "BILL-..." exists in Invoicing; PO is BILLED. |
 | **Post-conditions (failure)** | No bill; PO unchanged; error message shown. |
-| **Trigger** | Option 9. The bill is also shown when viewing the PO (option 2). |
+| **Trigger** | Option 9 / `procurement:bill PO-003`. The bill is also shown when viewing the PO (option 2 / `procurement:view`). |
 
 **Main flow**
 
@@ -126,7 +127,7 @@ OSGi entry points: only `procurement:list` so far; the other Gogo commands are a
 
 **Business rules:** one bill per PO; bill amount = PO total.
 **Includes / extends:** <<include>> Create vendor bill (Invoicing)
-**Spring entry point:** `ProcurementMenu` option 9 &nbsp;|&nbsp; **OSGi entry point:** (later stage)
+**Spring entry point:** `ProcurementMenu` option 9 &nbsp;|&nbsp; **OSGi entry point:** `procurement:bill`
 
 ---
 
@@ -143,7 +144,7 @@ OSGi entry points: only `procurement:list` so far; the other Gogo commands are a
 | **Pre-conditions** | Submit: product exists. Decide: requisition is SUBMITTED. |
 | **Post-conditions (success)** | Submit: SUBMITTED. Approve: APPROVED + linked DRAFT PO. Reject: REJECTED with reason. |
 | **Post-conditions (failure)** | Requisition unchanged; no PO; error message shown. |
-| **Trigger** | Options 10 (list), 11 (submit), 12 (approve), 13 (reject). |
+| **Trigger** | Options 10 (list), 11 (submit), 12 (approve), 13 (reject); OSGi: `procurement:approve PR-004 "Farid (Manager)"` etc. |
 
 **Main flow (approve)**
 
@@ -162,7 +163,7 @@ OSGi entry points: only `procurement:list` so far; the other Gogo commands are a
 
 **Business rules:** a PO created from a requisition can only be cancelled, not deleted, so the requisition keeps its history.
 **Includes / extends:** <<include>> Create purchase order (UC-PRO-01)
-**Spring entry point:** `ProcurementMenu` options 10-13 &nbsp;|&nbsp; **OSGi entry point:** (later stage)
+**Spring entry point:** `ProcurementMenu` options 10-13 &nbsp;|&nbsp; **OSGi entry point:** `procurement:requisitions`, `submit`, `approve`, `reject`
 
 ---
 
@@ -179,7 +180,7 @@ OSGi entry points: only `procurement:list` so far; the other Gogo commands are a
 | **Pre-conditions** | Some products are below their min level. |
 | **Post-conditions (success)** | One DRAFT PO per vendor; skipped products listed with the reason. |
 | **Post-conditions (failure)** | Nothing to order: "No new purchase orders created". |
-| **Trigger** | Option 14. |
+| **Trigger** | Option 14 / `procurement:reorder`. |
 
 **Main flow**
 
@@ -197,7 +198,7 @@ OSGi entry points: only `procurement:list` so far; the other Gogo commands are a
 
 **Business rules:** re-order quantity = max - available; cheapest vendor (tie: shorter lead time).
 **Includes / extends:** <<include>> Create purchase order (UC-PRO-01)
-**Spring entry point:** `ProcurementMenu` option 14 &nbsp;|&nbsp; **OSGi entry point:** (later stage)
+**Spring entry point:** `ProcurementMenu` option 14 &nbsp;|&nbsp; **OSGi entry point:** `procurement:reorder`
 
 ---
 
@@ -214,7 +215,7 @@ OSGi entry points: only `procurement:list` so far; the other Gogo commands are a
 | **Pre-conditions** | Vendors exist. |
 | **Post-conditions (success)** | Rating table shown (read only). |
 | **Post-conditions (failure)** | - |
-| **Trigger** | Option 15. |
+| **Trigger** | Option 15 / `procurement:ratings`. |
 
 **Main flow**
 
@@ -229,4 +230,4 @@ OSGi entry points: only `procurement:list` so far; the other Gogo commands are a
 
 **Business rules:** grade A >= 90% on time, B >= 75%, C >= 50%, D below 50%. On-time POs count as 0 days late.
 **Includes / extends:** -
-**Spring entry point:** `ProcurementMenu` option 15 &nbsp;|&nbsp; **OSGi entry point:** (later stage)
+**Spring entry point:** `ProcurementMenu` option 15 &nbsp;|&nbsp; **OSGi entry point:** `procurement:ratings`
