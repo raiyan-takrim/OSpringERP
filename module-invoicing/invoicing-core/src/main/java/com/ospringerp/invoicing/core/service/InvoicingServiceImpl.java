@@ -1,9 +1,13 @@
 package com.ospringerp.invoicing.core.service;
 
 import com.ospringerp.accounting.api.AccountingService;
+import com.ospringerp.accounting.api.JournalEntry;
+import com.ospringerp.accounting.api.JournalLine;
+import com.ospringerp.accounting.api.StandardAccounts;
 import com.ospringerp.common.IdGenerator;
 import com.ospringerp.common.Money;
 import com.ospringerp.invoicing.api.Invoice;
+import com.ospringerp.invoicing.api.InvoicePosting;
 import com.ospringerp.invoicing.api.InvoiceStatus;
 import com.ospringerp.invoicing.api.InvoiceType;
 import com.ospringerp.invoicing.api.InvoicingService;
@@ -15,19 +19,13 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/**
- * Invoicing business logic. Plain Java: dependencies arrive through the constructor.
- * The contract methods below are working REFERENCE implementations, so Sales and Procurement can
- * integrate today; the owner extends them (payment terms, validation, payments).
- */
+/** Invoicing business logic in plain Java (no Spring or OSGi). */
 public class InvoicingServiceImpl implements InvoicingService {
 
-    /** Default payment terms until the "Calculate due dates from payment terms" use case exists. */
+    /** Default payment terms until UC4 is built. */
     static final int DEFAULT_PAYMENT_DAYS = 30;
 
     private final InvoiceRepository repository;
-    /** Used by the owner's use cases: validate invoice and register payment post journal entries. */
-    @SuppressWarnings("unused")
     private final AccountingService accountingService;
     private final Clock clock;
     private final IdGenerator invoiceIds;
@@ -82,9 +80,23 @@ public class InvoicingServiceImpl implements InvoicingService {
     public synchronized Invoice cancelInvoice(String invoiceId) {
         Invoice invoice = requireInvoice(invoiceId);
         requireDraft(invoice, "cancelled");
-        return repository.save(new Invoice(invoice.id(), invoice.type(), invoice.sourceDocumentId(),
-                invoice.partnerId(), invoice.partnerName(), invoice.invoiceDate(), invoice.dueDate(),
-                InvoiceStatus.CANCELLED, invoice.amount(), invoice.amountPaid()));
+        return repository.save(withStatus(invoice, InvoiceStatus.CANCELLED));
+    }
+
+    @Override
+    public synchronized InvoicePosting validateInvoice(String invoiceId) {
+        Invoice invoice = requireInvoice(invoiceId);
+        requireDraft(invoice, "validated");
+        boolean customer = invoice.type() == InvoiceType.CUSTOMER_INVOICE;
+        String debit = customer ? StandardAccounts.ACCOUNTS_RECEIVABLE : StandardAccounts.PURCHASES;
+        String credit = customer ? StandardAccounts.SALES_REVENUE : StandardAccounts.ACCOUNTS_PAYABLE;
+        String description = (customer ? "Customer invoice " : "Vendor bill ") + invoice.id() + " validated: "
+                + invoice.partnerName();
+        // Post first, so the invoice stays DRAFT if Accounting refuses.
+        JournalEntry entry = accountingService.postJournalEntry(invoice.id(), invoice.invoiceDate(), description,
+                List.of(JournalLine.debit(debit, invoice.amount()), JournalLine.credit(credit, invoice.amount())));
+        Invoice open = repository.save(withStatus(invoice, InvoiceStatus.OPEN));
+        return new InvoicePosting(open, entry.id(), debit, credit);
     }
 
     @Override
@@ -131,6 +143,12 @@ public class InvoicingServiceImpl implements InvoicingService {
     private Invoice requireInvoice(String invoiceId) {
         return repository.findById(invoiceId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown invoice: " + invoiceId));
+    }
+
+    private static Invoice withStatus(Invoice invoice, InvoiceStatus status) {
+        return new Invoice(invoice.id(), invoice.type(), invoice.sourceDocumentId(), invoice.partnerId(),
+                invoice.partnerName(), invoice.invoiceDate(), invoice.dueDate(), status, invoice.amount(),
+                invoice.amountPaid());
     }
 
     private static void requireDraft(Invoice invoice, String action) {

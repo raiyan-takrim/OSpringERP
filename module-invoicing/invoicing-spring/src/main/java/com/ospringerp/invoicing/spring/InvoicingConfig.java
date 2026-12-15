@@ -9,7 +9,7 @@ import com.ospringerp.invoicing.core.service.InvoicingServiceImpl;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** Spring wiring for Invoicing (PLACEHOLDER - owner replaces). */
+/** Spring wiring for Invoicing. */
 @Configuration
 public class InvoicingConfig {
 

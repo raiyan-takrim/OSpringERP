@@ -11,7 +11,8 @@ re-engineered as framework-independent components; no deftERP code was copied.
 
 | Actor | Role |
 |---|---|
-| Accounts Clerk | Lists, views, creates, edits and cancels invoices and bills |
+| Accounts Clerk | Lists, views, creates, edits, cancels and validates invoices and bills |
+| Accounting module | Secondary actor via `AccountingService`: `postJournalEntry` |
 | Sales module | Secondary actor via `InvoicingService`: `createCustomerInvoice`, `findInvoiceBySource`, `outstandingAmount` |
 | Procurement module | Secondary actor via `InvoicingService`: `createVendorBill`, `findInvoiceBySource` |
 
@@ -56,3 +57,39 @@ payment days.
 call those modules (no dependency cycles, see `docs/api-contracts.md`).
 **Includes / extends:** none
 **Spring entry point:** `InvoicingMenu` options 1-8 &nbsp;|&nbsp; **OSGi entry point:** `invoicing:list` (list only)
+
+---
+
+## UC-IVC-02 Validate invoice from draft to open
+
+| Field | Description |
+|---|---|
+| **Use case ID** | UC-IVC-02 |
+| **Use case name** | Validate invoice from draft to open |
+| **Module / Owner** | Invoicing & Payments / Kristern Lim Yu Xi |
+| **Primary actor** | Accounts Clerk |
+| **Secondary actors** | Accounting module (posts the journal entry) |
+| **Description** | Confirms a draft invoice or bill, records it in the accounts and opens it for payment. |
+| **Pre-conditions** | The invoice or bill is DRAFT. |
+| **Post-conditions (success)** | Journal entry posted; status OPEN; the invoice can no longer be edited or cancelled. |
+| **Post-conditions (failure)** | Nothing posted; the invoice is unchanged; error message shown. |
+| **Trigger** | Option 9. |
+
+**Main flow**
+
+1. Clerk enters the invoice or bill id.
+2. System checks that it exists and is DRAFT.
+3. System posts a balanced journal entry for the full amount to Accounting, dated on the invoice date.
+4. System changes the status to OPEN.
+5. System shows the journal entry id, the accounts used and the invoice.
+
+**Alternative / exception flows**
+
+- 2a. Unknown id: "Unknown invoice: INV-999".
+- 2b. Not DRAFT: "INV-001 is OPEN: only DRAFT invoices can be validated".
+- 3a. Accounting refuses the entry: its error is shown and the invoice stays DRAFT.
+
+**Business rules:** customer invoice = debit Accounts Receivable (1100), credit Sales Revenue (4000); vendor bill =
+debit Purchases (5000), credit Accounts Payable (2000); each invoice is posted once.
+**Includes / extends:** <<include>> Post journal entry (Accounting)
+**Spring entry point:** `InvoicingMenu` option 9 &nbsp;|&nbsp; **OSGi entry point:** none yet

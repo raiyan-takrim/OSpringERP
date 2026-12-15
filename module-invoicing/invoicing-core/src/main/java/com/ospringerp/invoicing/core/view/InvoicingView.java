@@ -2,11 +2,12 @@ package com.ospringerp.invoicing.core.view;
 
 import com.ospringerp.common.ConsoleTable;
 import com.ospringerp.invoicing.api.Invoice;
+import com.ospringerp.invoicing.api.InvoicePosting;
 import com.ospringerp.invoicing.api.InvoiceStatus;
 import com.ospringerp.invoicing.api.InvoiceType;
 import java.util.List;
 
-/** All Invoicing console output, shared by the Spring menu and the Gogo commands. */
+/** Console output for Invoicing, shared by Spring and OSGi. */
 public final class InvoicingView {
 
     private InvoicingView() {
@@ -33,7 +34,16 @@ public final class InvoicingView {
                 + "Amount due:   " + due(e) + "\n";
     }
 
-    /** "-" for a cancelled invoice: RM 0.00 would look fully paid, the full amount would look still owed. */
+    /** Validation result with its journal entry. */
+    public static String validated(InvoicePosting posting) {
+        Invoice e = posting.invoice();
+        return "Validated " + e.id() + ". It is now " + e.status() + ".\n"
+                + "Posted " + posting.journalEntryId() + " to Accounting: debit " + posting.debitAccount()
+                + ", credit " + posting.creditAccount() + ", " + e.amount() + "\n"
+                + detail(e);
+    }
+
+    /** Shows "-" when cancelled, so it does not look paid. */
     private static String due(Invoice e) {
         return e.status() == InvoiceStatus.CANCELLED ? "-" : e.amountDue().toString();
     }

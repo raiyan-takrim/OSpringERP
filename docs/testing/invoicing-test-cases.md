@@ -35,6 +35,16 @@ Run the unit tests only:
 | TC-IVC-11 | Cancel (invalid) | - | Option 8: INV-001 (OPEN), INV-002 (PAID), INV-003 twice, INV-999 | "only DRAFT invoices can be cancelled"; unknown invoice error | Pass | - | `cancelInvalid` | |
 | TC-IVC-12 | Create with missing values | - | (unit test only; the menu asks again if blank) | Error; nothing saved | Pass | - | `createRequiresText` | n/a |
 
+### UC-IVC-02 Validate invoice from draft to open
+
+| TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
+|---|---|---|---|---|---|---|---|---|
+| TC-IVC-13 | Validate customer invoice | INV-003 DRAFT | Option 9: INV-003 | INV-003 OPEN; "Posted JE-001 to Accounting: debit 1100, credit 4000" | Pass | - | `validateCustomerInvoice` | |
+| TC-IVC-14 | Validate vendor bill | BILL-002 DRAFT | Option 9: BILL-002 | BILL-002 OPEN; debit 5000, credit 2000 | Pass | - | `validateVendorBill` | |
+| TC-IVC-15 | Validate (invalid) | - | Option 9: INV-001 (OPEN), INV-002 (PAID), a cancelled invoice, INV-999 | "only DRAFT invoices can be validated"; unknown invoice error; nothing posted | Pass | - | `validateInvalid` | |
+| TC-IVC-16 | Accounting refuses the entry | Accounting throws | (unit test only) | Invoice stays DRAFT and editable | Pass | - | `accountingRefusesEntry` | n/a |
+| TC-IVC-17 | Validated invoice is locked | INV-003 OPEN | Options 7, 8 and 9 on INV-003 | "only DRAFT invoices can be edited / cancelled / validated"; posted once | Pass | - | `validatedInvoiceIsLocked` | |
+
 ---
 
 # User acceptance testing (UAT)

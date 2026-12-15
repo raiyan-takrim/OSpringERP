@@ -3,10 +3,20 @@ package com.ospringerp.invoicing.core.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import com.ospringerp.accounting.api.AccountingService;
+import com.ospringerp.accounting.api.JournalEntry;
+import com.ospringerp.accounting.api.JournalLine;
 import com.ospringerp.common.Money;
 import com.ospringerp.invoicing.api.Invoice;
+import com.ospringerp.invoicing.api.InvoicePosting;
 import com.ospringerp.invoicing.api.InvoiceStatus;
 import com.ospringerp.invoicing.api.InvoiceType;
 import com.ospringerp.invoicing.core.repository.InMemoryInvoiceRepository;
@@ -163,6 +173,78 @@ class InvoicingServiceImplTest {
         assertThrows(IllegalArgumentException.class, () -> service.createCustomerInvoice("SO-002", null, "X", amount));
         assertThrows(IllegalArgumentException.class, () -> service.createVendorBill("PO-002", "V-002", "", amount));
         assertEquals(3, service.listInvoices().size());
+    }
+
+    // ---------- UC-IVC-02 Validate invoice from draft to open ----------
+
+    @Test
+    @DisplayName("TC-IVC-13 validating a customer invoice posts Dr 1100 / Cr 4000 on the invoice date and opens it")
+    void validateCustomerInvoice() {
+        accountingReturnsEntry();
+        Invoice draft = service.updateDraftInvoice(draftInvoice().id(), Money.of("2520.00"), TODAY.minusDays(4));
+
+        InvoicePosting posting = service.validateInvoice(draft.id());
+
+        assertEquals("JE-001", posting.journalEntryId());
+        assertEquals(InvoiceStatus.OPEN, posting.invoice().status());
+        assertEquals(draft.amount(), posting.invoice().amountDue());
+        assertEquals(draft.dueDate(), posting.invoice().dueDate());
+        assertEquals(posting.invoice(), service.findInvoice(draft.id()).orElseThrow());
+        verify(accountingService).postJournalEntry(eq("INV-003"), eq(TODAY.minusDays(4)), anyString(),
+                eq(List.of(JournalLine.debit("1100", draft.amount()), JournalLine.credit("4000", draft.amount()))));
+    }
+
+    @Test
+    @DisplayName("TC-IVC-14 validating a vendor bill posts Dr 5000 / Cr 2000 and opens it")
+    void validateVendorBill() {
+        accountingReturnsEntry();
+        Money amount = Money.of("1350.00");
+        String id = service.createVendorBill("PO-002", "V-002", "Besi Kuat Hardware", amount).id();
+
+        assertEquals(InvoiceStatus.OPEN, service.validateInvoice(id).invoice().status());
+        verify(accountingService).postJournalEntry(eq("BILL-002"), eq(TODAY), anyString(),
+                eq(List.of(JournalLine.debit("5000", amount), JournalLine.credit("2000", amount))));
+    }
+
+    @Test
+    @DisplayName("TC-IVC-15 only DRAFT invoices can be validated; nothing is posted otherwise")
+    void validateInvalid() {
+        String cancelled = draftInvoice().id();
+        service.cancelInvoice(cancelled);
+        assertThrows(IllegalArgumentException.class, () -> service.validateInvoice("INV-999"));
+        IllegalStateException open = assertThrows(IllegalStateException.class, () -> service.validateInvoice("INV-001"));
+        assertEquals("INV-001 is OPEN: only DRAFT invoices can be validated", open.getMessage());
+        assertThrows(IllegalStateException.class, () -> service.validateInvoice("INV-002"), "PAID");
+        assertThrows(IllegalStateException.class, () -> service.validateInvoice(cancelled), "CANCELLED");
+        verifyNoInteractions(accountingService);
+    }
+
+    @Test
+    @DisplayName("TC-IVC-16 if Accounting refuses the entry, the invoice stays DRAFT and can still be edited")
+    void accountingRefusesEntry() {
+        when(accountingService.postJournalEntry(any(), any(), any(), any()))
+                .thenThrow(new IllegalArgumentException("Period is closed"));
+        Invoice draft = draftInvoice();
+        assertThrows(IllegalArgumentException.class, () -> service.validateInvoice(draft.id()));
+        assertEquals(draft, service.findInvoice(draft.id()).orElseThrow());
+        service.updateDraftInvoice(draft.id(), Money.of("1.00"), TODAY);
+    }
+
+    @Test
+    @DisplayName("TC-IVC-17 a validated invoice is posted once and can no longer be edited or cancelled")
+    void validatedInvoiceIsLocked() {
+        accountingReturnsEntry();
+        String id = draftInvoice().id();
+        service.validateInvoice(id);
+        assertThrows(IllegalStateException.class, () -> service.validateInvoice(id));
+        assertThrows(IllegalStateException.class, () -> service.updateDraftInvoice(id, Money.of("1.00"), TODAY));
+        assertThrows(IllegalStateException.class, () -> service.cancelInvoice(id));
+        verify(accountingService, times(1)).postJournalEntry(any(), any(), any(), any());
+    }
+
+    private void accountingReturnsEntry() {
+        when(accountingService.postJournalEntry(any(), any(), any(), any())).thenAnswer(call -> new JournalEntry(
+                "JE-001", call.getArgument(1), call.getArgument(0), call.getArgument(2), call.getArgument(3)));
     }
 
     private Invoice draftInvoice() {

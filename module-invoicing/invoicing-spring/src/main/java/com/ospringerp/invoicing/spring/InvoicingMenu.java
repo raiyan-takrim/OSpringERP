@@ -14,10 +14,7 @@ import java.time.format.DateTimeParseException;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
-/**
- * Invoicing sub-menu, collected automatically by the main menu. Keep title() and order() unchanged.
- * All business rules live in InvoicingService; this class only reads input and prints the shared views.
- */
+/** Invoicing console menu. Business rules are in InvoicingService. */
 @Component
 public class InvoicingMenu implements ModuleMenu {
 
@@ -50,6 +47,7 @@ public class InvoicingMenu implements ModuleMenu {
             out.println("6. Create vendor bill");
             out.println("7. Edit draft invoice or bill");
             out.println("8. Cancel draft invoice or bill");
+            out.println("9. Validate draft invoice or bill (post to Accounting)");
             out.println("0. Back");
             Integer choice = in.readInt("Choose: ");
             if (choice == null || choice == 0) {
@@ -65,6 +63,7 @@ public class InvoicingMenu implements ModuleMenu {
                     case 6 -> createVendorBill(in, out);
                     case 7 -> editInvoice(in, out);
                     case 8 -> cancelInvoice(in, out);
+                    case 9 -> validateInvoice(in, out);
                     default -> out.println("Unknown option.");
                 }
             } catch (IllegalArgumentException | IllegalStateException e) {
@@ -146,7 +145,15 @@ public class InvoicingMenu implements ModuleMenu {
         out.println("Cancelled " + service.cancelInvoice(id).id() + ".");
     }
 
-    /** Rejects more than 2 decimals, which Money would otherwise round silently. */
+    private void validateInvoice(ConsoleInput in, PrintStream out) {
+        String id = in.readRequired("Invoice or bill id: ");
+        if (id == null) {
+            return;
+        }
+        out.print(InvoicingView.validated(service.validateInvoice(id)));
+    }
+
+    /** Allows at most 2 decimals, because Money rounds silently. */
     private static Money parseAmount(String text) {
         if (!text.matches("-?\\d+(\\.\\d{1,2})?")) {
             throw new IllegalArgumentException("Invalid amount: " + text + " (use a number such as 1250.00)");
