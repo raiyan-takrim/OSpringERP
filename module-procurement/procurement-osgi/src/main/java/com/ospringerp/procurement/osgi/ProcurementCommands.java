@@ -27,6 +27,7 @@ public class ProcurementCommands {
         "bill",                                              // UC3
         "requisitions", "submit", "approve", "reject",       // UC4
         "reorder",                                           // UC5
+        "ratings",                                           // UC6
         "vendors"
     };
 
@@ -68,6 +69,7 @@ public class ProcurementCommands {
                   procurement:reject PR-001 "Farid (Manager)" "No budget this month"
                                                                          [13] reject with a reason
                   procurement:reorder                                    [14] draft POs for low-stock items
+                  procurement:ratings                                    [15] vendor performance ratings
                   procurement:vendors                                    [16] vendors and supplier price list
                 """);
     }
@@ -166,6 +168,13 @@ public class ProcurementCommands {
     /** {@code procurement:reorder} */
     public void reorder() {
         run(() -> ProcurementView.lowStockReorder(service.generateLowStockPurchaseOrders(), service.listVendors()));
+    }
+
+    // ---------- UC6 Rate vendor performance by on-time delivery ----------
+
+    /** {@code procurement:ratings} */
+    public void ratings() {
+        run(() -> ProcurementView.vendorRatings(service.rateVendors()));
     }
 
     // ---------- Vendors and supplier price list ----------

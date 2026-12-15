@@ -245,4 +245,21 @@ class ProcurementCommandsTest {
         assertTrue(second.startsWith("No new purchase orders created.\n"));
         assertTrue(second.contains("P-005 Dining Table 6-Seat: already on open purchase order PO-007"));
     }
+
+    @Test
+    @DisplayName("TC-PRO-45 UC6 command: ratings table; V-003 becomes rated after PO-005 is received on time")
+    void uc6Commands() {
+        commands.ratings();
+        String before = output();
+        assertTrue(before.startsWith("Vendor performance (on-time delivery)\n"));
+        assertTrue(before.contains("| V-001 Timber Supply Sdn Bhd     |            2 |       2 | 100%      | 0.0"));
+        assertTrue(before.contains("| V-003 Perabot Nusantara Trading |            0 |       0 | -         | 0.0           |"
+                + "                0 | Not rated     |"));
+
+        commands.receive("PO-005");
+        output();
+        commands.ratings();
+        assertTrue(output().contains("| V-003 Perabot Nusantara Trading |            1 |       1 | 100%      | 0.0           |"
+                + "                0 | A - Excellent |"));
+    }
 }
