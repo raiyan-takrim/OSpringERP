@@ -8,6 +8,8 @@ import com.ospringerp.invoicing.api.InvoiceStatus;
 import com.ospringerp.invoicing.api.InvoiceType;
 import com.ospringerp.invoicing.api.Payment;
 import com.ospringerp.invoicing.api.PaymentResult;
+import com.ospringerp.invoicing.api.PaymentTerm;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 /** Console output for Invoicing, shared by Spring and OSGi. */
@@ -32,6 +34,7 @@ public final class InvoicingView {
                 + (customer ? "Customer:     " : "Vendor:       ") + e.partnerId() + " " + e.partnerName() + "\n"
                 + "Source:       " + e.sourceDocumentId() + "\n"
                 + "Invoice date: " + e.invoiceDate() + "   Due: " + e.dueDate() + "\n"
+                + "Terms:        " + term(e) + "\n"
                 + "Amount:       " + e.amount() + "\n"
                 + "Paid:         " + e.amountPaid() + "\n"
                 + "Amount due:   " + due(e) + "\n";
@@ -67,6 +70,26 @@ public final class InvoicingView {
     private static String posted(InvoicePosting posting, Money amount) {
         return "Posted " + posting.journalEntryId() + " to Accounting: debit " + posting.debitAccount()
                 + ", credit " + posting.creditAccount() + ", " + amount + "\n";
+    }
+
+    /** Numbered payment terms to choose from. */
+    public static String paymentTerms() {
+        StringBuilder sb = new StringBuilder("Payment terms\n");
+        for (PaymentTerm term : PaymentTerm.values()) {
+            sb.append(term.ordinal() + 1).append(". ").append(term.label()).append('\n');
+        }
+        return sb.toString();
+    }
+
+    /** Payment terms, worked out from the invoice and due dates. */
+    private static String term(Invoice e) {
+        long days = ChronoUnit.DAYS.between(e.invoiceDate(), e.dueDate());
+        for (PaymentTerm term : PaymentTerm.values()) {
+            if (term.days() == days) {
+                return term.label();
+            }
+        }
+        return days + " days";
     }
 
     /** Shows "-" when cancelled, so it does not look paid. */

@@ -21,6 +21,7 @@ import com.ospringerp.invoicing.api.InvoiceStatus;
 import com.ospringerp.invoicing.api.InvoiceType;
 import com.ospringerp.invoicing.api.Payment;
 import com.ospringerp.invoicing.api.PaymentResult;
+import com.ospringerp.invoicing.api.PaymentTerm;
 import com.ospringerp.invoicing.core.repository.InMemoryInvoiceRepository;
 import com.ospringerp.invoicing.core.repository.InMemoryPaymentRepository;
 import com.ospringerp.invoicing.core.seed.InvoicingSeedData;
@@ -328,6 +329,39 @@ class InvoicingServiceImplTest {
         assertThrows(IllegalArgumentException.class, () -> service.registerPayment("INV-001", Money.of("10.00"), TODAY));
         assertEquals(before, service.findInvoice("INV-001").orElseThrow());
         assertTrue(service.listPayments("INV-001").isEmpty());
+    }
+
+    // ---------- UC-IVC-04 Calculate due dates from payment terms ----------
+
+    @Test
+    @DisplayName("TC-IVC-24 the due date is the invoice date plus the days of the chosen terms")
+    void setPaymentTerm() {
+        String id = draftInvoice().id();
+        assertEquals(TODAY, service.setPaymentTerm(id, PaymentTerm.IMMEDIATE).dueDate());
+        assertEquals(LocalDate.of(2026, 12, 21), service.setPaymentTerm(id, PaymentTerm.NET_7).dueDate());
+        assertEquals(LocalDate.of(2026, 12, 28), service.setPaymentTerm(id, PaymentTerm.NET_14).dueDate());
+        assertEquals(LocalDate.of(2027, 1, 13), service.setPaymentTerm(id, PaymentTerm.NET_30).dueDate());
+        Invoice net60 = service.setPaymentTerm(id, PaymentTerm.NET_60);
+        assertEquals(LocalDate.of(2027, 2, 12), net60.dueDate());
+        assertEquals(net60, service.findInvoice(id).orElseThrow());
+    }
+
+    @Test
+    @DisplayName("TC-IVC-25 the terms are kept when the invoice date changes")
+    void termsKeptWhenDateChanges() {
+        Invoice draft = service.setPaymentTerm(draftInvoice().id(), PaymentTerm.NET_14);
+        Invoice updated = service.updateDraftInvoice(draft.id(), draft.amount(), TODAY.minusDays(10));
+        assertEquals(TODAY.plusDays(4), updated.dueDate());
+    }
+
+    @Test
+    @DisplayName("TC-IVC-26 rejects missing terms, unknown ids and invoices that are not DRAFT")
+    void setPaymentTermInvalid() {
+        Invoice draft = draftInvoice();
+        assertThrows(IllegalArgumentException.class, () -> service.setPaymentTerm(draft.id(), null));
+        assertThrows(IllegalArgumentException.class, () -> service.setPaymentTerm("INV-999", PaymentTerm.NET_7));
+        assertThrows(IllegalStateException.class, () -> service.setPaymentTerm("INV-001", PaymentTerm.NET_7), "OPEN");
+        assertEquals(draft, service.findInvoice(draft.id()).orElseThrow());
     }
 
     private void assertPaymentRejected(Money amount, LocalDate date) {

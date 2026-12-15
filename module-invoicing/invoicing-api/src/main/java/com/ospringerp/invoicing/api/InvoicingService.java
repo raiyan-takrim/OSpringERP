@@ -13,7 +13,7 @@ import java.util.Optional;
  *   <li>UC1 Manage customer invoices and vendor bills</li>
  *   <li>UC2 Validate invoice from draft to open</li>
  *   <li>UC3 Register full or partial payments</li>
- *   <li>TODO UC4 Calculate due dates from payment terms</li>
+ *   <li>UC4 Calculate due dates from payment terms</li>
  *   <li>TODO UC5 Send overdue invoice reminders</li>
  *   <li>TODO UC6 Generate AR/AP aging report</li>
  * </ul>
@@ -74,10 +74,20 @@ public interface InvoicingService {
     /** Payments of one invoice or bill, ordered by id; empty if none. */
     List<Payment> listPayments(String invoiceId);
 
+    // ---------- UC4 Calculate due dates from payment terms ----------
+
+    /**
+     * Sets the payment terms of a DRAFT and recalculates its due date. New invoices start at {@link PaymentTerm#NET_30}.
+     *
+     * @throws IllegalArgumentException unknown id, or term missing
+     * @throws IllegalStateException    not DRAFT
+     */
+    Invoice setPaymentTerm(String invoiceId, PaymentTerm term);
+
     // ---------- Contract methods used by other modules ----------
 
     /**
-     * Contract (Sales). Creates a DRAFT customer invoice dated today, due in 30 days by default.
+     * Contract (Sales). Creates a DRAFT customer invoice dated today, due by {@link PaymentTerm#NET_30}.
      *
      * @throws IllegalArgumentException a value is missing, amount not positive, or order already invoiced
      */

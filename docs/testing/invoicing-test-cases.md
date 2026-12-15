@@ -56,6 +56,14 @@ Run the unit tests only:
 | TC-IVC-22 | Payment (invalid status) | - | Option 10: a DRAFT, INV-002 (PAID), a cancelled invoice, INV-999 | "only OPEN or PARTIALLY_PAID invoices can be paid"; unknown invoice error | Pass | - | `paymentInvalidStatus` | |
 | TC-IVC-23 | Accounting refuses the entry | Accounting throws | (unit test only) | No payment saved; invoice unchanged | Pass | - | `accountingRefusesPayment` | n/a |
 
+### UC-IVC-04 Calculate due dates from payment terms
+
+| TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
+|---|---|---|---|---|---|---|---|---|
+| TC-IVC-24 | Set payment terms | INV-003 DRAFT | Option 12: INV-003, 2 (Net 7) | Due date = invoice date + 7 days; "Terms: Net 7" | Pass | - | `setPaymentTerm`, `InvoicingViewTest.showsTerms` | |
+| TC-IVC-25 | Terms kept when the date changes | INV-003 DRAFT, Net 7 | Option 7: INV-003, blank, earlier date | Due date still 7 days after the new invoice date | Pass | - | `termsKeptWhenDateChanges` | |
+| TC-IVC-26 | Set terms (invalid) | - | Option 12: INV-001 (OPEN); INV-999; choice 9 | Error message; due date unchanged | Pass | - | `setPaymentTermInvalid` | |
+
 ---
 
 # User acceptance testing (UAT)

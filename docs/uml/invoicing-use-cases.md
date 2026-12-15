@@ -11,7 +11,7 @@ re-engineered as framework-independent components; no deftERP code was copied.
 
 | Actor | Role |
 |---|---|
-| Accounts Clerk | Lists, views, creates, edits, cancels and validates invoices and bills; registers payments |
+| Accounts Clerk | Lists, views, creates, edits, cancels and validates invoices and bills; sets payment terms; registers payments |
 | Accounting module | Secondary actor via `AccountingService`: `postJournalEntry` |
 | Sales module | Secondary actor via `InvoicingService`: `createCustomerInvoice`, `findInvoiceBySource`, `outstandingAmount` |
 | Procurement module | Secondary actor via `InvoicingService`: `createVendorBill`, `findInvoiceBySource` |
@@ -131,3 +131,39 @@ debit Purchases (5000), credit Accounts Payable (2000); each invoice is posted o
 debit Accounts Payable (2000), credit Cash at Bank (1000); no overpayment; payments are never changed or deleted.
 **Includes / extends:** <<include>> Post journal entry (Accounting)
 **Spring entry point:** `InvoicingMenu` options 10-11 &nbsp;|&nbsp; **OSGi entry point:** none yet
+
+---
+
+## UC-IVC-04 Calculate due dates from payment terms
+
+| Field | Description |
+|---|---|
+| **Use case ID** | UC-IVC-04 |
+| **Use case name** | Calculate due dates from payment terms |
+| **Module / Owner** | Invoicing & Payments / Kristern Lim Yu Xi |
+| **Primary actor** | Accounts Clerk |
+| **Secondary actors** | Sales and Procurement modules (their invoices and bills start at Net 30) |
+| **Description** | Works out when an invoice or bill must be paid from its payment terms. |
+| **Pre-conditions** | The invoice or bill is DRAFT. |
+| **Post-conditions (success)** | Due date recalculated and saved. |
+| **Post-conditions (failure)** | Due date unchanged; error message shown. |
+| **Trigger** | Option 12. Also runs when an invoice is created or its date is edited. |
+
+**Main flow**
+
+1. Clerk enters the invoice or bill id.
+2. System lists the terms: Due immediately, Net 7, Net 14, Net 30, Net 60.
+3. Clerk chooses the terms.
+4. System sets the due date to the invoice date plus the days of the terms.
+5. System shows the new due date and the invoice.
+
+**Alternative / exception flows**
+
+- 3a. Choice not in the list: "Unknown payment terms: 9".
+- 4a. Unknown id: "Unknown invoice: INV-999".
+- 4b. Not DRAFT: "INV-001 is OPEN: only DRAFT invoices can be given new payment terms".
+
+**Business rules:** due date = invoice date + days; new invoices use Net 30; changing the invoice date keeps the terms;
+terms are fixed once the invoice is validated.
+**Includes / extends:** none
+**Spring entry point:** `InvoicingMenu` option 12 &nbsp;|&nbsp; **OSGi entry point:** none yet

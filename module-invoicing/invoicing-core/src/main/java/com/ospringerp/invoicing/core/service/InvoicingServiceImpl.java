@@ -13,6 +13,7 @@ import com.ospringerp.invoicing.api.InvoiceType;
 import com.ospringerp.invoicing.api.InvoicingService;
 import com.ospringerp.invoicing.api.Payment;
 import com.ospringerp.invoicing.api.PaymentResult;
+import com.ospringerp.invoicing.api.PaymentTerm;
 import com.ospringerp.invoicing.core.repository.InvoiceRepository;
 import com.ospringerp.invoicing.core.repository.PaymentRepository;
 import java.time.Clock;
@@ -25,8 +26,7 @@ import java.util.Optional;
 /** Invoicing business logic in plain Java (no Spring or OSGi). */
 public class InvoicingServiceImpl implements InvoicingService {
 
-    /** Default payment terms until UC4 is built. */
-    static final int DEFAULT_PAYMENT_DAYS = 30;
+    private static final PaymentTerm DEFAULT_TERM = PaymentTerm.NET_30;
 
     private final InvoiceRepository repository;
     private final PaymentRepository payments;
@@ -148,6 +148,19 @@ public class InvoicingServiceImpl implements InvoicingService {
     }
 
     @Override
+    public synchronized Invoice setPaymentTerm(String invoiceId, PaymentTerm term) {
+        Invoice invoice = requireInvoice(invoiceId);
+        requireDraft(invoice, "given new payment terms");
+        if (term == null) {
+            throw new IllegalArgumentException("Payment term is required");
+        }
+        return repository.save(new Invoice(invoice.id(), invoice.type(), invoice.sourceDocumentId(),
+                invoice.partnerId(), invoice.partnerName(), invoice.invoiceDate(),
+                invoice.invoiceDate().plusDays(term.days()), invoice.status(), invoice.amount(),
+                invoice.amountPaid()));
+    }
+
+    @Override
     public Invoice createCustomerInvoice(String salesOrderId, String customerId, String customerName, Money amount) {
         return create(InvoiceType.CUSTOMER_INVOICE, invoiceIds, salesOrderId, customerId, customerName, amount);
     }
@@ -184,7 +197,7 @@ public class InvoicingServiceImpl implements InvoicingService {
         }
         LocalDate today = LocalDate.now(clock);
         Invoice invoice = new Invoice(ids.next(), type, sourceDocumentId, partnerId, partnerName, today,
-                today.plusDays(DEFAULT_PAYMENT_DAYS), InvoiceStatus.DRAFT, amount, Money.ZERO);
+                today.plusDays(DEFAULT_TERM.days()), InvoiceStatus.DRAFT, amount, Money.ZERO);
         return repository.save(invoice);
     }
 

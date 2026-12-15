@@ -7,6 +7,7 @@ import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.invoicing.api.InvoiceType;
 import com.ospringerp.invoicing.api.InvoicingService;
 import com.ospringerp.invoicing.api.Payment;
+import com.ospringerp.invoicing.api.PaymentTerm;
 import com.ospringerp.invoicing.core.view.InvoicingView;
 import java.io.PrintStream;
 import java.math.BigDecimal;
@@ -52,6 +53,7 @@ public class InvoicingMenu implements ModuleMenu {
             out.println("9. Validate draft invoice or bill (post to Accounting)");
             out.println("10. Register payment (full or partial)");
             out.println("11. List payments");
+            out.println("12. Set payment terms of draft invoice or bill");
             out.println("0. Back");
             Integer choice = in.readInt("Choose: ");
             if (choice == null || choice == 0) {
@@ -70,6 +72,7 @@ public class InvoicingMenu implements ModuleMenu {
                     case 9 -> validateInvoice(in, out);
                     case 10 -> registerPayment(in, out);
                     case 11 -> out.print(InvoicingView.payments(service.listPayments()));
+                    case 12 -> setPaymentTerm(in, out);
                     default -> out.println("Unknown option.");
                 }
             } catch (IllegalArgumentException | IllegalStateException e) {
@@ -184,6 +187,25 @@ public class InvoicingMenu implements ModuleMenu {
         out.print(InvoicingView.paid(service.registerPayment(id,
                 amount.isEmpty() ? due : parseAmount(amount),
                 date.isEmpty() ? LocalDate.now() : parseDate(date))));
+    }
+
+    private void setPaymentTerm(ConsoleInput in, PrintStream out) {
+        String id = in.readRequired("Invoice or bill id: ");
+        if (id == null) {
+            return;
+        }
+        out.print(InvoicingView.paymentTerms());
+        Integer number = in.readInt("Choose terms: ");
+        if (number == null) {
+            return;
+        }
+        PaymentTerm[] terms = PaymentTerm.values();
+        if (number < 1 || number > terms.length) {
+            throw new IllegalArgumentException("Unknown payment terms: " + number);
+        }
+        Invoice updated = service.setPaymentTerm(id, terms[number - 1]);
+        out.println("Updated " + updated.id() + ". It is now due on " + updated.dueDate() + ".");
+        out.print(InvoicingView.detail(updated));
     }
 
     /** Allows at most 2 decimals, because Money rounds silently. */

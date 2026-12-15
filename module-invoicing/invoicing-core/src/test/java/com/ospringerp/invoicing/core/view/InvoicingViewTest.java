@@ -31,6 +31,12 @@ class InvoicingViewTest {
         assertTrue(paid.contains("Amount due:   RM 0.00"));
     }
 
+    @Test
+    @DisplayName("TC-IVC-24 the detail view shows the payment terms")
+    void showsTerms() {
+        assertTrue(InvoicingView.detail(invoice(InvoiceStatus.DRAFT, Money.ZERO)).contains("Terms:        Net 30"));
+    }
+
     private static Invoice invoice(InvoiceStatus status, Money paid) {
         LocalDate date = LocalDate.of(2026, 12, 14);
         return new Invoice("INV-003", InvoiceType.CUSTOMER_INVOICE, "SO-002", "C-002", "Syarikat Pejabat Moden",
