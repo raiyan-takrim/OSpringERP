@@ -147,8 +147,7 @@ public class ProcurementMenu implements ModuleMenu {
         if (id == null) {
             return;
         }
-        PurchaseOrder po = service.confirmPurchaseOrder(id);
-        out.println("Confirmed " + po.id() + ". Expected delivery: " + po.expectedDate() + ".");
+        out.print(ProcurementView.confirmed(service.confirmPurchaseOrder(id)));
     }
 
     private void receiveGoods(ConsoleInput in, PrintStream out) {
@@ -170,8 +169,7 @@ public class ProcurementMenu implements ModuleMenu {
             }
             po = service.receiveGoods(id, productId, qty);
         }
-        out.println("Goods received; stock updated. " + po.id() + " is now " + po.status() + ".");
-        out.print(ProcurementView.detail(po, service.listVendors()));
+        out.print(ProcurementView.received(po, service.listVendors()));
     }
 
     private void createVendorBill(ConsoleInput in, PrintStream out) {

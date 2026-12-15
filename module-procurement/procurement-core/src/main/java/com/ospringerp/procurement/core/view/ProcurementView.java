@@ -149,6 +149,14 @@ public final class ProcurementView {
         return "Cancelled " + po.id() + ".\n";
     }
 
+    public static String confirmed(PurchaseOrder po) {
+        return "Confirmed " + po.id() + ". Expected delivery: " + po.expectedDate() + ".\n";
+    }
+
+    public static String received(PurchaseOrder po, List<Vendor> vendors) {
+        return "Goods received; stock updated. " + po.id() + " is now " + po.status() + ".\n" + detail(po, vendors);
+    }
+
     static Map<String, String> vendorNames(List<Vendor> vendors) {
         return vendors.stream().collect(Collectors.toMap(Vendor::id, Vendor::name, (a, b) -> a));
     }

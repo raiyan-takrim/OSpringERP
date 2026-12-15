@@ -19,7 +19,12 @@ import java.util.function.Supplier;
 public class ProcurementCommands {
 
     /** Registered as {@code osgi.command.function} by the activator. */
-    static final String[] FUNCTIONS = {"usage", "list", "view", "create", "edit", "delete", "cancel", "vendors"};
+    static final String[] FUNCTIONS = {
+        "usage",
+        "list", "view", "create", "edit", "delete", "cancel", // UC1
+        "confirm", "receive",                                // UC2
+        "vendors"
+    };
 
     private final ProcurementService service;
     /** Looked up on every call: Gogo gives each shell session its own System.out. */
@@ -48,6 +53,9 @@ public class ProcurementCommands {
                   procurement:edit PO-007 P-001 20                       [4] set product quantity on a draft (0 removes)
                   procurement:delete PO-007                              [5] delete draft purchase order
                   procurement:cancel PO-005                              [6] cancel purchase order
+                  procurement:confirm PO-002                             [7] confirm purchase order
+                  procurement:receive PO-005 P-004 8                     [8] receive goods: product and quantity
+                  procurement:receive PO-005                             [8] receive everything still expected
                   procurement:vendors                                    [16] vendors and supplier price list
                 """);
     }
@@ -88,6 +96,24 @@ public class ProcurementCommands {
     /** {@code procurement:cancel PO-005} */
     public void cancel(String purchaseOrderId) {
         run(() -> ProcurementView.cancelled(service.cancelPurchaseOrder(purchaseOrderId)));
+    }
+
+    // ---------- UC2 Confirm purchase order and receive goods ----------
+
+    /** {@code procurement:confirm PO-002} */
+    public void confirm(String purchaseOrderId) {
+        run(() -> ProcurementView.confirmed(service.confirmPurchaseOrder(purchaseOrderId)));
+    }
+
+    /** {@code procurement:receive PO-005 P-004 8} - receive a quantity of one product. */
+    public void receive(String purchaseOrderId, String productId, int qty) {
+        run(() -> ProcurementView.received(service.receiveGoods(purchaseOrderId, productId, qty),
+                service.listVendors()));
+    }
+
+    /** {@code procurement:receive PO-005} - receive everything still expected. */
+    public void receive(String purchaseOrderId) {
+        run(() -> ProcurementView.received(service.receiveAllGoods(purchaseOrderId), service.listVendors()));
     }
 
     // ---------- Vendors and supplier price list ----------

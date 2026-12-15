@@ -1,9 +1,12 @@
 package com.ospringerp.procurement.osgi;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import com.ospringerp.inventory.api.InventoryService;
 import com.ospringerp.inventory.api.Product;
@@ -124,5 +127,36 @@ class ProcurementCommandsTest {
 
         commands.delete("PO-005");
         assertEquals("ERROR: PO-005 is CONFIRMED: only DRAFT purchase orders can be deleted\n", output());
+    }
+
+    @Test
+    @DisplayName("TC-PRO-39 UC2 commands: confirm, receive a quantity, receive everything; stock goes to Inventory")
+    void uc2Commands() {
+        commands.confirm("PO-002");
+        assertEquals("Confirmed PO-002. Expected delivery: 2026-12-19.\n", output());
+
+        commands.receive("PO-005", "P-004", 8);
+        assertTrue(output().startsWith("Goods received; stock updated. PO-005 is now PARTIALLY_RECEIVED.\n"));
+        verify(inventoryService).receiveStock("P-004", 8, "PO-005");
+
+        commands.receive("PO-005");
+        assertTrue(output().startsWith("Goods received; stock updated. PO-005 is now RECEIVED.\n"));
+        verify(inventoryService).receiveStock("P-004", 12, "PO-005");
+    }
+
+    @Test
+    @DisplayName("TC-PRO-40 UC2 errors are printed: receive on a DRAFT, too many, confirm twice")
+    void uc2Errors() {
+        commands.receive("PO-002", "P-002", 10);
+        String draft = output();
+        assertTrue(draft.startsWith("ERROR: PO-002 is DRAFT"));
+
+        commands.receive("PO-005", "P-004", 21);
+        assertEquals("ERROR: Only 20 of P-004 still expected on PO-005\n", output());
+
+        commands.confirm("PO-005");
+        assertTrue(output().startsWith("ERROR: PO-005 is CONFIRMED"));
+        verify(inventoryService, never()).receiveStock("P-004", 21, "PO-005");
+        assertFalse(draft.contains("Exception"));
     }
 }
