@@ -11,7 +11,7 @@ re-engineered as framework-independent components; no deftERP code was copied.
 
 | Actor | Role |
 |---|---|
-| Accounts Clerk | Lists, views, creates, edits, cancels and validates invoices and bills; sets payment terms; registers payments |
+| Accounts Clerk | Lists, views, creates, edits, cancels and validates invoices and bills; sets payment terms; registers payments; sends overdue reminders |
 | Accounting module | Secondary actor via `AccountingService`: `postJournalEntry` |
 | Sales module | Secondary actor via `InvoicingService`: `createCustomerInvoice`, `findInvoiceBySource`, `outstandingAmount` |
 | Procurement module | Secondary actor via `InvoicingService`: `createVendorBill`, `findInvoiceBySource` |
@@ -167,3 +167,38 @@ debit Accounts Payable (2000), credit Cash at Bank (1000); no overpayment; payme
 terms are fixed once the invoice is validated.
 **Includes / extends:** none
 **Spring entry point:** `InvoicingMenu` option 12 &nbsp;|&nbsp; **OSGi entry point:** none yet
+
+---
+
+## UC-IVC-05 Send overdue invoice reminders
+
+| Field | Description |
+|---|---|
+| **Use case ID** | UC-IVC-05 |
+| **Use case name** | Send overdue invoice reminders |
+| **Module / Owner** | Invoicing & Payments / Kristern Lim Yu Xi |
+| **Primary actor** | Accounts Clerk |
+| **Secondary actors** | none |
+| **Description** | Finds customer invoices past their due date and sends each customer a reminder. |
+| **Pre-conditions** | None. |
+| **Post-conditions (success)** | One reminder recorded per overdue invoice; the invoices are unchanged. |
+| **Post-conditions (failure)** | Nothing recorded; message shown. |
+| **Trigger** | Option 14. Option 13 lists overdue invoices; option 15 lists sent reminders. |
+
+**Main flow**
+
+1. Clerk chooses to send overdue reminders.
+2. System finds OPEN and PARTIALLY_PAID customer invoices whose due date has passed.
+3. System skips invoices that already got a reminder today.
+4. System records a reminder for each remaining invoice.
+5. System shows each message, with the days overdue and the amount due.
+
+**Alternative / exception flows**
+
+- 2a. Nothing overdue, or 3a. all reminded today: "No reminders to send: ...".
+
+**Business rules:** overdue = due date before today; at most one reminder per invoice per day; vendor bills are excluded,
+because the company owes that money itself.
+**Limitation:** sending is simulated: the message is shown on the console and recorded, not emailed.
+**Includes / extends:** none
+**Spring entry point:** `InvoicingMenu` options 13-15 &nbsp;|&nbsp; **OSGi entry point:** none yet

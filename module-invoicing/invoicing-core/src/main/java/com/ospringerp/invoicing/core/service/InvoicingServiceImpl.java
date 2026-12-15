@@ -14,11 +14,15 @@ import com.ospringerp.invoicing.api.InvoicingService;
 import com.ospringerp.invoicing.api.Payment;
 import com.ospringerp.invoicing.api.PaymentResult;
 import com.ospringerp.invoicing.api.PaymentTerm;
+import com.ospringerp.invoicing.api.Reminder;
 import com.ospringerp.invoicing.core.repository.InvoiceRepository;
 import com.ospringerp.invoicing.core.repository.PaymentRepository;
+import com.ospringerp.invoicing.core.repository.ReminderRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -30,21 +34,23 @@ public class InvoicingServiceImpl implements InvoicingService {
 
     private final InvoiceRepository repository;
     private final PaymentRepository payments;
+    private final ReminderRepository reminders;
     private final AccountingService accountingService;
     private final Clock clock;
     private final IdGenerator invoiceIds;
     private final IdGenerator billIds;
 
     public InvoicingServiceImpl(InvoiceRepository repository, PaymentRepository payments,
-                                AccountingService accountingService) {
-        this(repository, payments, accountingService, Clock.systemDefaultZone());
+                                ReminderRepository reminders, AccountingService accountingService) {
+        this(repository, payments, reminders, accountingService, Clock.systemDefaultZone());
     }
 
     /** For tests: a fixed clock makes "today" predictable. */
     public InvoicingServiceImpl(InvoiceRepository repository, PaymentRepository payments,
-                                AccountingService accountingService, Clock clock) {
+                                ReminderRepository reminders, AccountingService accountingService, Clock clock) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.payments = Objects.requireNonNull(payments, "payments");
+        this.reminders = Objects.requireNonNull(reminders, "reminders");
         this.accountingService = Objects.requireNonNull(accountingService, "accountingService");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.invoiceIds = new IdGenerator("INV", count(InvoiceType.CUSTOMER_INVOICE));
@@ -158,6 +164,39 @@ public class InvoicingServiceImpl implements InvoicingService {
                 invoice.partnerId(), invoice.partnerName(), invoice.invoiceDate(),
                 invoice.invoiceDate().plusDays(term.days()), invoice.status(), invoice.amount(),
                 invoice.amountPaid()));
+    }
+
+    @Override
+    public List<Invoice> listOverdueInvoices() {
+        LocalDate today = LocalDate.now(clock);
+        return repository.findAll().stream()
+                .filter(i -> i.type() == InvoiceType.CUSTOMER_INVOICE)
+                .filter(i -> i.status() == InvoiceStatus.OPEN || i.status() == InvoiceStatus.PARTIALLY_PAID)
+                .filter(i -> i.dueDate().isBefore(today))
+                .sorted(Comparator.comparing(Invoice::dueDate))
+                .toList();
+    }
+
+    @Override
+    public synchronized List<Reminder> sendOverdueReminders() {
+        LocalDate today = LocalDate.now(clock);
+        List<Reminder> sent = new ArrayList<>();
+        for (Invoice invoice : listOverdueInvoices()) {
+            boolean sentToday = reminders.findAll().stream()
+                    .anyMatch(r -> r.invoiceId().equals(invoice.id()) && r.sentDate().equals(today));
+            if (!sentToday) {
+                String id = new IdGenerator("REM", reminders.findAll().size()).next();
+                sent.add(reminders.save(new Reminder(id, invoice.id(), invoice.partnerId(), invoice.partnerName(),
+                        today, invoice.dueDate(), ChronoUnit.DAYS.between(invoice.dueDate(), today),
+                        invoice.amountDue())));
+            }
+        }
+        return sent;
+    }
+
+    @Override
+    public List<Reminder> listReminders() {
+        return reminders.findAll();
     }
 
     @Override

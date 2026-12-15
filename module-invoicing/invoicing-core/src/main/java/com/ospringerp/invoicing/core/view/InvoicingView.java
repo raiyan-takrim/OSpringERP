@@ -9,6 +9,7 @@ import com.ospringerp.invoicing.api.InvoiceType;
 import com.ospringerp.invoicing.api.Payment;
 import com.ospringerp.invoicing.api.PaymentResult;
 import com.ospringerp.invoicing.api.PaymentTerm;
+import com.ospringerp.invoicing.api.Reminder;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 
@@ -70,6 +71,35 @@ public final class InvoicingView {
     private static String posted(InvoicePosting posting, Money amount) {
         return "Posted " + posting.journalEntryId() + " to Accounting: debit " + posting.debitAccount()
                 + ", credit " + posting.creditAccount() + ", " + amount + "\n";
+    }
+
+    public static String overdue(List<Invoice> items) {
+        return items.isEmpty() ? "No overdue customer invoices.\n" : list("Overdue customer invoices", items);
+    }
+
+    /** The message of each new reminder. */
+    public static String sentReminders(List<Reminder> items) {
+        if (items.isEmpty()) {
+            return "No reminders to send: nothing is overdue, or reminders were already sent today.\n";
+        }
+        StringBuilder sb = new StringBuilder("Sent " + items.size() + " reminder(s).\n");
+        for (Reminder r : items) {
+            sb.append("\n[").append(r.id()).append("] To: ").append(r.customerId()).append(' ')
+                    .append(r.customerName()).append('\n')
+                    .append("Invoice ").append(r.invoiceId()).append(" was due on ").append(r.dueDate())
+                    .append(" and is ").append(r.daysOverdue()).append(" day(s) overdue.\n")
+                    .append("Please pay ").append(r.amountDue()).append(" as soon as possible.\n");
+        }
+        return sb.toString();
+    }
+
+    public static String reminders(List<Reminder> items) {
+        ConsoleTable table = new ConsoleTable("ID", "Invoice", "Customer", "Sent", "Days Overdue", "Amount Due");
+        for (Reminder r : items) {
+            table.addRow(r.id(), r.invoiceId(), r.customerId() + " " + r.customerName(), r.sentDate(),
+                    r.daysOverdue(), r.amountDue());
+        }
+        return "Reminders\n" + table.render();
     }
 
     /** Numbered payment terms to choose from. */

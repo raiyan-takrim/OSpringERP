@@ -54,6 +54,9 @@ public class InvoicingMenu implements ModuleMenu {
             out.println("10. Register payment (full or partial)");
             out.println("11. List payments");
             out.println("12. Set payment terms of draft invoice or bill");
+            out.println("13. List overdue customer invoices");
+            out.println("14. Send overdue reminders");
+            out.println("15. List sent reminders");
             out.println("0. Back");
             Integer choice = in.readInt("Choose: ");
             if (choice == null || choice == 0) {
@@ -73,6 +76,9 @@ public class InvoicingMenu implements ModuleMenu {
                     case 10 -> registerPayment(in, out);
                     case 11 -> out.print(InvoicingView.payments(service.listPayments()));
                     case 12 -> setPaymentTerm(in, out);
+                    case 13 -> out.print(InvoicingView.overdue(service.listOverdueInvoices()));
+                    case 14 -> out.print(InvoicingView.sentReminders(service.sendOverdueReminders()));
+                    case 15 -> out.print(InvoicingView.reminders(service.listReminders()));
                     default -> out.println("Unknown option.");
                 }
             } catch (IllegalArgumentException | IllegalStateException e) {

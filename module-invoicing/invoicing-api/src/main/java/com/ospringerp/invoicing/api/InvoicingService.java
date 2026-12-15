@@ -14,7 +14,7 @@ import java.util.Optional;
  *   <li>UC2 Validate invoice from draft to open</li>
  *   <li>UC3 Register full or partial payments</li>
  *   <li>UC4 Calculate due dates from payment terms</li>
- *   <li>TODO UC5 Send overdue invoice reminders</li>
+ *   <li>UC5 Send overdue invoice reminders</li>
  *   <li>TODO UC6 Generate AR/AP aging report</li>
  * </ul>
  */
@@ -83,6 +83,21 @@ public interface InvoicingService {
      * @throws IllegalStateException    not DRAFT
      */
     Invoice setPaymentTerm(String invoiceId, PaymentTerm term);
+
+    // ---------- UC5 Send overdue invoice reminders ----------
+
+    /** Validated customer invoices with money due after their due date, longest overdue first. */
+    List<Invoice> listOverdueInvoices();
+
+    /**
+     * Records a reminder for every overdue customer invoice, at most one per invoice per day.
+     *
+     * @return the new reminders; empty if there was nothing to send
+     */
+    List<Reminder> sendOverdueReminders();
+
+    /** All sent reminders, ordered by id. */
+    List<Reminder> listReminders();
 
     // ---------- Contract methods used by other modules ----------
 

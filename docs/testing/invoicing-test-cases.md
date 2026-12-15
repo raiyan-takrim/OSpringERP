@@ -64,6 +64,18 @@ Run the unit tests only:
 | TC-IVC-25 | Terms kept when the date changes | INV-003 DRAFT, Net 7 | Option 7: INV-003, blank, earlier date | Due date still 7 days after the new invoice date | Pass | - | `termsKeptWhenDateChanges` | |
 | TC-IVC-26 | Set terms (invalid) | - | Option 12: INV-001 (OPEN); INV-999; choice 9 | Error message; due date unchanged | Pass | - | `setPaymentTermInvalid` | |
 
+### UC-IVC-05 Send overdue invoice reminders
+
+To get an overdue invoice before 2026-12-19: create INV-003 (option 5), date it 2026-11-20 (option 7), set Net 7
+(option 12) and validate it (option 9). INV-001 is overdue from 2026-12-19.
+
+| TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
+|---|---|---|---|---|---|---|---|---|
+| TC-IVC-27 | List overdue invoices | INV-003 overdue | Option 13 | INV-003 listed; BILL-001 (a vendor bill) not listed | Pass | - | `listOverdue` | |
+| TC-IVC-28 | Send reminders | INV-003 overdue | Option 14; then option 15 | Message to the customer with days overdue and amount due; REM-001 in the history | Pass | - | `sendReminders` | |
+| TC-IVC-29 | One reminder per day | After TC-IVC-28 | Option 14 again | "No reminders to send"; a new one is possible the next day (unit test) | Pass | - | `oneReminderPerDay` | |
+| TC-IVC-30 | Nothing owed | No overdue invoices | Options 13 and 14 | "No overdue customer invoices."; "No reminders to send" | Pass | - | `noReminderWhenNothingOwed` | |
+
 ---
 
 # User acceptance testing (UAT)

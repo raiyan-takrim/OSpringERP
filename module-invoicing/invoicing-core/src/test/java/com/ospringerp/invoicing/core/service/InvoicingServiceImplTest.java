@@ -22,8 +22,10 @@ import com.ospringerp.invoicing.api.InvoiceType;
 import com.ospringerp.invoicing.api.Payment;
 import com.ospringerp.invoicing.api.PaymentResult;
 import com.ospringerp.invoicing.api.PaymentTerm;
+import com.ospringerp.invoicing.api.Reminder;
 import com.ospringerp.invoicing.core.repository.InMemoryInvoiceRepository;
 import com.ospringerp.invoicing.core.repository.InMemoryPaymentRepository;
+import com.ospringerp.invoicing.core.repository.InMemoryReminderRepository;
 import com.ospringerp.invoicing.core.seed.InvoicingSeedData;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -45,16 +47,22 @@ class InvoicingServiceImplTest {
     @Mock
     private AccountingService accountingService;
 
+    private final InMemoryInvoiceRepository repository = new InMemoryInvoiceRepository();
+    private final InMemoryPaymentRepository payments = new InMemoryPaymentRepository();
+    private final InMemoryReminderRepository reminders = new InMemoryReminderRepository();
     private InvoicingServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        InMemoryInvoiceRepository repository = new InMemoryInvoiceRepository();
         InvoicingSeedData.load(repository);
-        InMemoryPaymentRepository payments = new InMemoryPaymentRepository();
         InvoicingSeedData.loadPayments(payments);
-        Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
-        service = new InvoicingServiceImpl(repository, payments, accountingService, clock);
+        service = serviceOn(TODAY);
+    }
+
+    /** The same data, seen on another day. */
+    private InvoicingServiceImpl serviceOn(LocalDate today) {
+        Clock clock = Clock.fixed(today.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
+        return new InvoicingServiceImpl(repository, payments, reminders, accountingService, clock);
     }
 
     @Test
@@ -362,6 +370,53 @@ class InvoicingServiceImplTest {
         assertThrows(IllegalArgumentException.class, () -> service.setPaymentTerm("INV-999", PaymentTerm.NET_7));
         assertThrows(IllegalStateException.class, () -> service.setPaymentTerm("INV-001", PaymentTerm.NET_7), "OPEN");
         assertEquals(draft, service.findInvoice(draft.id()).orElseThrow());
+    }
+
+    // ---------- UC-IVC-05 Send overdue invoice reminders ----------
+
+    @Test
+    @DisplayName("TC-IVC-27 an invoice is overdue from the day after its due date; vendor bills are not listed")
+    void listOverdue() {
+        assertTrue(service.listOverdueInvoices().isEmpty(), "BILL-001 is overdue, but it is not a customer invoice");
+        assertTrue(serviceOn(LocalDate.of(2026, 12, 18)).listOverdueInvoices().isEmpty(), "due today");
+        assertEquals(List.of("INV-001"),
+                serviceOn(LocalDate.of(2026, 12, 19)).listOverdueInvoices().stream().map(Invoice::id).toList());
+    }
+
+    @Test
+    @DisplayName("TC-IVC-28 sending reminders records the days overdue and the amount still due")
+    void sendReminders() {
+        accountingReturnsEntry();
+        service.registerPayment("INV-001", Money.of("2000.00"), TODAY);
+        LocalDate later = LocalDate.of(2026, 12, 28);
+        InvoicingServiceImpl laterService = serviceOn(later);
+
+        List<Reminder> sent = laterService.sendOverdueReminders();
+
+        assertEquals(List.of(new Reminder("REM-001", "INV-001", "C-003", "Hotel Seri Pantai", later,
+                LocalDate.of(2026, 12, 18), 10, Money.of("3840.00"))), sent);
+        assertEquals(sent, laterService.listReminders());
+    }
+
+    @Test
+    @DisplayName("TC-IVC-29 an invoice gets at most one reminder per day, and another on a later day")
+    void oneReminderPerDay() {
+        InvoicingServiceImpl day1 = serviceOn(LocalDate.of(2026, 12, 19));
+        assertEquals(1, day1.sendOverdueReminders().size());
+        assertTrue(day1.sendOverdueReminders().isEmpty());
+        assertEquals("REM-002", serviceOn(LocalDate.of(2026, 12, 20)).sendOverdueReminders().get(0).id());
+    }
+
+    @Test
+    @DisplayName("TC-IVC-30 no reminder for draft, cancelled or paid invoices")
+    void noReminderWhenNothingOwed() {
+        accountingReturnsEntry();
+        service.registerPayment("INV-001", Money.of("5840.00"), TODAY);
+        service.cancelInvoice(draftInvoice().id());
+        draftInvoice();
+        InvoicingServiceImpl muchLater = serviceOn(TODAY.plusYears(1));
+        assertTrue(muchLater.sendOverdueReminders().isEmpty());
+        assertTrue(muchLater.listReminders().isEmpty());
     }
 
     private void assertPaymentRejected(Money amount, LocalDate date) {
