@@ -66,9 +66,16 @@ public class PdfReportWriter implements ReportWriter {
         }
     }
 
-    private static PdfPTable table(ReportDocument report) {
-        PdfPTable table = new PdfPTable(report.headers().size());
+    private static PdfPTable table(ReportDocument report) throws DocumentException {
+        int columns = report.headers().size();
+        PdfPTable table = new PdfPTable(columns);
         table.setWidthPercentage(100);
+        // relative widths: narrow code column, wide account name, the rest for amounts
+        float[] widths = new float[columns];
+        for (int i = 0; i < columns; i++) {
+            widths[i] = i == 0 ? 1f : i == 1 ? 4f : 2f;
+        }
+        table.setWidths(widths);
         table.setHeaderRows(1); // repeated on every page
         Font headerFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9);
         for (String header : report.headers()) {

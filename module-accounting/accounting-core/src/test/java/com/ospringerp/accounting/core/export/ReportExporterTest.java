@@ -111,6 +111,16 @@ class ReportExporterTest {
                 () -> broken.export(ReportType.TRIAL_BALANCE, ExportFormat.CSV, null, TODAY));
     }
 
+    @Test
+    @DisplayName("TC-ACC-32 export from typed input: blank dates default to 1 January .. today, as in both runtimes")
+    void exportsFromTypedInput() {
+        Path pl = exporter.export("pl", "excel", "", "");
+        assertEquals("profit-and-loss_2026-01-01_2026-12-16.csv", pl.getFileName().toString());
+        Path bs = exporter.export("BS", "pdf", "", "2026-11-30");
+        assertEquals("balance-sheet_2026-11-30.pdf", bs.getFileName().toString());
+        assertThrows(IllegalArgumentException.class, () -> exporter.export("pl", "pdf", "", "30/11/2026"));
+    }
+
     private AccountingService exporterService() {
         InMemoryAccountRepository accounts = new InMemoryAccountRepository();
         InMemoryJournalEntryRepository journal = new InMemoryJournalEntryRepository();

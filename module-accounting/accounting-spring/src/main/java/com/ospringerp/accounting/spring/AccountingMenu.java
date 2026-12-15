@@ -2,6 +2,7 @@ package com.ospringerp.accounting.spring;
 
 import com.ospringerp.accounting.api.AccountNotFoundException;
 import com.ospringerp.accounting.api.AccountingService;
+import com.ospringerp.accounting.core.export.ReportExporter;
 import com.ospringerp.accounting.core.view.AccountingInput;
 import com.ospringerp.accounting.core.view.AccountingView;
 import com.ospringerp.common.console.ConsoleInput;
@@ -25,9 +26,11 @@ public class AccountingMenu implements ModuleMenu {
     private static final String MANUAL_SOURCE = "MANUAL";
 
     private final AccountingService service;
+    private final ReportExporter exporter;
 
-    public AccountingMenu(AccountingService service) {
+    public AccountingMenu(AccountingService service, ReportExporter exporter) {
         this.service = service;
+        this.exporter = exporter;
     }
 
     @Override
@@ -68,6 +71,8 @@ public class AccountingMenu implements ModuleMenu {
             out.println(" 17. List closed periods");
             out.println(" 18. Close period");
             out.println(" 19. Reopen period");
+            out.println(" Export");
+            out.println(" 20. Export report to CSV (Excel) / PDF");
             out.println("  0. Back");
             Integer choice = in.readInt("Choose: ");
             if (choice == null || choice == 0) {
@@ -93,6 +98,7 @@ public class AccountingMenu implements ModuleMenu {
                 case 17 -> out.print(AccountingView.closedPeriods(service.listClosedPeriods()));
                 case 18 -> closePeriod(in, out, true);
                 case 19 -> closePeriod(in, out, false);
+                case 20 -> export(in, out);
                 default -> out.println("Unknown option.");
             }
         }
@@ -240,6 +246,18 @@ public class AccountingMenu implements ModuleMenu {
                 service.reopenPeriod(month);
                 return AccountingView.periodReopened(month);
             });
+        }
+    }
+
+    // ------------------------------------------------------------------ UC-ACC-06
+
+    private void export(ConsoleInput in, PrintStream out) {
+        String report = in.readRequired("Report (tb = trial balance, pl = profit & loss, bs = balance sheet): ");
+        String format = report == null ? null : in.readRequired("Format (csv = Excel, pdf): ");
+        String from = format == null ? null : in.readLine("From (yyyy-mm-dd, P&L only, blank = 1 January): ");
+        String to = from == null ? null : in.readLine("To / as of (yyyy-mm-dd, blank = today): ");
+        if (to != null) {
+            show(out, () -> AccountingView.exported(exporter.export(report, format, from, to)));
         }
     }
 

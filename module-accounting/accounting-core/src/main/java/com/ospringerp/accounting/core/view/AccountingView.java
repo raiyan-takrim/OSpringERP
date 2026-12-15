@@ -15,6 +15,7 @@ import com.ospringerp.accounting.api.TrialBalance;
 import com.ospringerp.accounting.api.TrialBalanceLine;
 import com.ospringerp.common.ConsoleTable;
 import com.ospringerp.common.Money;
+import java.nio.file.Path;
 import java.time.YearMonth;
 import java.util.HashMap;
 import java.util.List;
@@ -182,6 +183,12 @@ public final class AccountingView {
 
     public static String periodReopened(YearMonth period) {
         return "Period " + period + " reopened. Postings dated in it are accepted again." + NL;
+    }
+
+    // ------------------------------------------------------------------ UC-ACC-06 export
+
+    public static String exported(Path file) {
+        return "Report exported to " + file + NL;
     }
 
     // ------------------------------------------------------------------ common

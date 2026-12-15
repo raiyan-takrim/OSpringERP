@@ -1,6 +1,7 @@
 package com.ospringerp.accounting.core.export;
 
 import com.ospringerp.accounting.api.AccountingService;
+import com.ospringerp.accounting.core.view.AccountingInput;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
@@ -33,6 +34,21 @@ public class ReportExporter {
 
     public Path directory() {
         return directory;
+    }
+
+    /**
+     * Exports from typed text, so the Spring menu and the Gogo command behave the same.
+     * Blank {@code to} = today; blank {@code from} = 1 January of the {@code to} year (profit and loss only).
+     *
+     * @param report {@code tb}, {@code pl} or {@code bs}
+     * @param format {@code csv} or {@code pdf}
+     */
+    public Path export(String report, String format, String from, String to) {
+        ReportType type = ReportType.parse(report);
+        ExportFormat fileFormat = ExportFormat.parse(format);
+        LocalDate end = AccountingInput.date(to, LocalDate.now(clock));
+        LocalDate start = AccountingInput.date(from, end.withDayOfYear(1));
+        return export(type, fileFormat, start, end);
     }
 
     /**

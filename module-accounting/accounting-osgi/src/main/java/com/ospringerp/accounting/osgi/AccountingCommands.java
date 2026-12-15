@@ -2,6 +2,7 @@ package com.ospringerp.accounting.osgi;
 
 import com.ospringerp.accounting.api.AccountNotFoundException;
 import com.ospringerp.accounting.api.AccountingService;
+import com.ospringerp.accounting.core.export.ReportExporter;
 import com.ospringerp.accounting.core.view.AccountingInput;
 import com.ospringerp.accounting.core.view.AccountingView;
 import java.time.LocalDate;
@@ -21,15 +22,17 @@ public class AccountingCommands {
             "list", "addaccount", "rename", "deactivate", "reactivate", "taxes", "addtax", "tax",
             "journal", "entry", "ledger", "post",
             "trialbalance", "pl", "bs", "kpi",
-            "periods", "close", "reopen"};
+            "periods", "close", "reopen", "export"};
 
     /** Source document id of journal entries typed in by the accountant (same as the Spring menu). */
     private static final String MANUAL_SOURCE = "MANUAL";
 
     private final AccountingService service;
+    private final ReportExporter exporter;
 
-    public AccountingCommands(AccountingService service) {
+    public AccountingCommands(AccountingService service, ReportExporter exporter) {
         this.service = service;
+        this.exporter = exporter;
     }
 
     // ------------------------------------------------------------------ UC-ACC-01
@@ -172,6 +175,23 @@ public class AccountingCommands {
             service.reopenPeriod(month);
             return AccountingView.periodReopened(month);
         });
+    }
+
+    // ------------------------------------------------------------------ UC-ACC-06
+
+    /** {@code accounting:export pl pdf} report up to today (P&amp;L: year to date). */
+    public void export(String report, String format) {
+        export(report, format, "", "");
+    }
+
+    /** {@code accounting:export bs csv 2026-11-30} report as of a date (P&amp;L: 1 January to that date). */
+    public void export(String report, String format, String asOf) {
+        export(report, format, "", asOf);
+    }
+
+    /** {@code accounting:export pl csv 2026-11-01 2026-11-30} report for a date range. */
+    public void export(String report, String format, String from, String to) {
+        show(() -> AccountingView.exported(exporter.export(report, format, from, to)));
     }
 
     // ------------------------------------------------------------------ helpers
