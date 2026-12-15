@@ -7,6 +7,7 @@ import com.ospringerp.accounting.api.AccountType;
 import com.ospringerp.accounting.api.AccountingService;
 import com.ospringerp.accounting.api.JournalEntry;
 import com.ospringerp.accounting.api.JournalLine;
+import com.ospringerp.accounting.api.KpiDashboard;
 import com.ospringerp.accounting.api.LedgerLine;
 import com.ospringerp.accounting.api.ProfitAndLoss;
 import com.ospringerp.accounting.api.StandardAccounts;
@@ -293,6 +294,44 @@ public class AccountingServiceImpl implements AccountingService {
             equity.add(new StatementLine("", NET_PROFIT_TO_DATE, profitToDate));
         }
         return new BalanceSheet(asOf, assets, liabilities, equity, total(assets), total(liabilities), total(equity));
+    }
+
+    // ------------------------------------------------------------------ KPI dashboard
+
+    @Override
+    public KpiDashboard kpiDashboard(LocalDate from, LocalDate to) {
+        ProfitAndLoss pl = profitAndLoss(from, to); // validates the dates
+        Predicate<JournalEntry> upToDate = onOrBefore(to);
+        Money cash = balance(requireAccount(StandardAccounts.CASH_AT_BANK), upToDate);
+        Money receivables = balance(requireAccount(StandardAccounts.ACCOUNTS_RECEIVABLE), upToDate);
+        Money payables = balance(requireAccount(StandardAccounts.ACCOUNTS_PAYABLE), upToDate);
+        Money currentAssets = total(statementLines(AccountType.ASSET, upToDate));
+        Money currentLiabilities = total(statementLines(AccountType.LIABILITY, upToDate));
+        BigDecimal netMargin = pl.totalIncome().equals(Money.ZERO) ? null
+                : pl.netProfit().amount().multiply(HUNDRED_PERCENT)
+                        .divide(pl.totalIncome().amount(), 2, RoundingMode.HALF_UP);
+        BigDecimal currentRatio = currentLiabilities.compareTo(Money.ZERO) <= 0 ? null
+                : currentAssets.amount().divide(currentLiabilities.amount(), 2, RoundingMode.HALF_UP);
+        int entries = (int) journalEntries.findAll().stream()
+                .filter(e -> !e.date().isBefore(from) && !e.date().isAfter(to)).count();
+
+        List<String> alerts = new ArrayList<>();
+        if (pl.netProfit().isNegative()) {
+            alerts.add("Net loss of " + Money.ZERO.minus(pl.netProfit()) + " for the period");
+        }
+        if (currentRatio != null && currentRatio.compareTo(BigDecimal.ONE) < 0) {
+            alerts.add("Current ratio " + currentRatio + " is below 1.00: current liabilities exceed current assets");
+        }
+        if (cash.compareTo(payables) < 0) {
+            alerts.add("Cash " + cash + " does not cover accounts payable " + payables);
+        }
+        if (pl.totalIncome().compareTo(Money.ZERO) > 0
+                && receivables.amount().multiply(BigDecimal.valueOf(2)).compareTo(pl.totalIncome().amount()) > 0) {
+            alerts.add("Receivables " + receivables + " exceed 50% of the period's revenue: chase customer payments");
+        }
+        return new KpiDashboard(from, to, pl.totalIncome(), pl.totalExpenses(), pl.netProfit(), netMargin,
+                cash, receivables, payables, currentAssets, currentLiabilities, currentRatio,
+                currentAssets.minus(currentLiabilities), entries, alerts);
     }
 
     // ------------------------------------------------------------------ helpers

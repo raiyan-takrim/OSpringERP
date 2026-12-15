@@ -140,4 +140,13 @@ public interface AccountingService {
      * @throws IllegalArgumentException if {@code asOf} is null
      */
     BalanceSheet balanceSheet(LocalDate asOf);
+
+    // ------------------------------------------------------------------ UC-ACC-04 KPI dashboard
+
+    /**
+     * UC-ACC-04: key performance indicators and alerts for the period {@code from}..{@code to}.
+     *
+     * @throws IllegalArgumentException if a date is null or {@code from} is after {@code to}
+     */
+    KpiDashboard kpiDashboard(LocalDate from, LocalDate to);
 }
