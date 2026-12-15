@@ -18,6 +18,11 @@
             <groupId>com.ospringerp</groupId>
             <artifactId>accounting-api</artifactId>
         </dependency>
-        <!-- Other modules: API ONLY, never their -core. Add e.g. inventory-api here when needed. -->
+        <!-- PDF export (UC-ACC-06). Version managed in the root pom. The OSGi bundle embeds it privately. -->
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+        </dependency>
+        <!-- Other modules: API ONLY, never their -core. Accounting uses no other module. -->
     </dependencies>
 </project>
