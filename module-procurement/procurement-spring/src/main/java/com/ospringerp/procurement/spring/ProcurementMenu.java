@@ -2,7 +2,6 @@ package com.ospringerp.procurement.spring;
 
 import com.ospringerp.common.console.ConsoleInput;
 import com.ospringerp.common.console.ModuleMenu;
-import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.procurement.api.ProcurementService;
 import com.ospringerp.procurement.api.PurchaseOrder;
 import com.ospringerp.procurement.api.PurchaseOrderItem;
@@ -177,9 +176,7 @@ public class ProcurementMenu implements ModuleMenu {
         if (id == null) {
             return;
         }
-        Invoice bill = service.createVendorBill(id);
-        out.println("Created vendor bill " + bill.id() + " in Invoicing. " + id + " is now BILLED.");
-        out.print(ProcurementView.vendorBill(bill));
+        out.print(ProcurementView.billed(id, service.createVendorBill(id)));
     }
 
     private void submitRequisition(ConsoleInput in, PrintStream out) {

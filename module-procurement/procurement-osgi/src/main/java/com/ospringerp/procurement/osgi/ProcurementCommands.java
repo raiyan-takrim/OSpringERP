@@ -23,6 +23,7 @@ public class ProcurementCommands {
         "usage",
         "list", "view", "create", "edit", "delete", "cancel", // UC1
         "confirm", "receive",                                // UC2
+        "bill",                                              // UC3
         "vendors"
     };
 
@@ -56,6 +57,7 @@ public class ProcurementCommands {
                   procurement:confirm PO-002                             [7] confirm purchase order
                   procurement:receive PO-005 P-004 8                     [8] receive goods: product and quantity
                   procurement:receive PO-005                             [8] receive everything still expected
+                  procurement:bill PO-003                                [9] create vendor bill from purchase order
                   procurement:vendors                                    [16] vendors and supplier price list
                 """);
     }
@@ -114,6 +116,13 @@ public class ProcurementCommands {
     /** {@code procurement:receive PO-005} - receive everything still expected. */
     public void receive(String purchaseOrderId) {
         run(() -> ProcurementView.received(service.receiveAllGoods(purchaseOrderId), service.listVendors()));
+    }
+
+    // ---------- UC3 Create vendor bill from purchase order ----------
+
+    /** {@code procurement:bill PO-003} */
+    public void bill(String purchaseOrderId) {
+        run(() -> ProcurementView.billed(purchaseOrderId, service.createVendorBill(purchaseOrderId)));
     }
 
     // ---------- Vendors and supplier price list ----------

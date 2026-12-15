@@ -157,6 +157,11 @@ public final class ProcurementView {
         return "Goods received; stock updated. " + po.id() + " is now " + po.status() + ".\n" + detail(po, vendors);
     }
 
+    public static String billed(String purchaseOrderId, Invoice bill) {
+        return "Created vendor bill " + bill.id() + " in Invoicing. " + purchaseOrderId + " is now BILLED.\n"
+                + vendorBill(bill);
+    }
+
     static Map<String, String> vendorNames(List<Vendor> vendors) {
         return vendors.stream().collect(Collectors.toMap(Vendor::id, Vendor::name, (a, b) -> a));
     }

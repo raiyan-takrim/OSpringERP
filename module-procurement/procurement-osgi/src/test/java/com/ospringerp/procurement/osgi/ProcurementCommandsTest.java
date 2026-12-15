@@ -7,9 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.ospringerp.inventory.api.InventoryService;
 import com.ospringerp.inventory.api.Product;
+import com.ospringerp.common.Money;
+import com.ospringerp.invoicing.api.Invoice;
+import com.ospringerp.invoicing.api.InvoiceStatus;
+import com.ospringerp.invoicing.api.InvoiceType;
 import com.ospringerp.invoicing.api.InvoicingService;
 import com.ospringerp.procurement.core.repository.InMemoryPurchaseOrderRepository;
 import com.ospringerp.procurement.core.repository.InMemoryRequisitionRepository;
@@ -158,5 +163,23 @@ class ProcurementCommandsTest {
         assertTrue(output().startsWith("ERROR: PO-005 is CONFIRMED"));
         verify(inventoryService, never()).receiveStock("P-004", 21, "PO-005");
         assertFalse(draft.contains("Exception"));
+    }
+
+    @Test
+    @DisplayName("TC-PRO-41 UC3 command: bill a RECEIVED PO; already-billed PO prints the existing bill id")
+    void uc3Commands() {
+        Invoice bill = new Invoice("BILL-002", InvoiceType.VENDOR_BILL, "PO-003", "V-001", "Timber Supply Sdn Bhd",
+                TODAY, TODAY.plusDays(30), InvoiceStatus.DRAFT, Money.of("3000.00"), Money.ZERO);
+        when(invoicingService.findInvoiceBySource("PO-003")).thenReturn(Optional.empty());
+        when(invoicingService.createVendorBill("PO-003", "V-001", "Timber Supply Sdn Bhd", Money.of("3000.00")))
+                .thenReturn(bill);
+
+        commands.bill("PO-003");
+        assertEquals("Created vendor bill BILL-002 in Invoicing. PO-003 is now BILLED.\n"
+                + "Vendor bill: BILL-002 [DRAFT] RM 3,000.00, due 2027-01-13, amount due RM 3,000.00\n", output());
+
+        when(invoicingService.findInvoiceBySource("PO-003")).thenReturn(Optional.of(bill));
+        commands.bill("PO-003");
+        assertEquals("ERROR: PO-003 is already billed: BILL-002\n", output());
     }
 }
