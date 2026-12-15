@@ -1,11 +1,15 @@
 package com.ospringerp.accounting.spring;
 
+import com.ospringerp.accounting.api.AccountNotFoundException;
 import com.ospringerp.accounting.api.AccountingService;
 import com.ospringerp.accounting.core.view.AccountingInput;
 import com.ospringerp.accounting.core.view.AccountingView;
 import com.ospringerp.common.console.ConsoleInput;
 import com.ospringerp.common.console.ModuleMenu;
 import java.io.PrintStream;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 import org.springframework.stereotype.Component;
 
@@ -15,6 +19,9 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class AccountingMenu implements ModuleMenu {
+
+    /** Source document id of journal entries typed in by the accountant. */
+    private static final String MANUAL_SOURCE = "MANUAL";
 
     private final AccountingService service;
 
@@ -46,6 +53,11 @@ public class AccountingMenu implements ModuleMenu {
             out.println("  6. List tax codes");
             out.println("  7. Add tax code");
             out.println("  8. Calculate tax");
+            out.println(" Journal & ledger");
+            out.println("  9. List journal entries");
+            out.println(" 10. Show journal entry");
+            out.println(" 11. Account ledger");
+            out.println(" 12. Post manual journal entry");
             out.println("  0. Back");
             Integer choice = in.readInt("Choose: ");
             if (choice == null || choice == 0) {
@@ -60,6 +72,10 @@ public class AccountingMenu implements ModuleMenu {
                 case 6 -> out.print(AccountingView.taxCodes(service.listTaxCodes()));
                 case 7 -> addTaxCode(in, out);
                 case 8 -> calculateTax(in, out);
+                case 9 -> out.print(AccountingView.journal(service.listJournalEntries()));
+                case 10 -> showEntry(in, out);
+                case 11 -> ledger(in, out);
+                case 12 -> postManualEntry(in, out);
                 default -> out.println("Unknown option.");
             }
         }
@@ -110,6 +126,48 @@ public class AccountingMenu implements ModuleMenu {
         if (amount != null) {
             show(out, () -> AccountingView.taxCalculation(service.calculateTax(code, AccountingInput.money(amount))));
         }
+    }
+
+    // ------------------------------------------------------------------ UC-ACC-02
+
+    private void showEntry(ConsoleInput in, PrintStream out) {
+        String id = in.readRequired("Entry id (e.g. JE-001): ");
+        if (id != null) {
+            show(out, () -> AccountingView.journalEntry(service.findJournalEntry(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown journal entry: " + id)),
+                    service.listAccounts()));
+        }
+    }
+
+    private void ledger(ConsoleInput in, PrintStream out) {
+        String code = in.readRequired("Account code: ");
+        if (code != null) {
+            show(out, () -> AccountingView.ledger(service.findAccount(code)
+                    .orElseThrow(() -> new AccountNotFoundException(code)), service.ledger(code)));
+        }
+    }
+
+    private void postManualEntry(ConsoleInput in, PrintStream out) {
+        String date = in.readLine("Date (yyyy-mm-dd, blank = today): ");
+        String description = date == null ? null : in.readRequired("Description: ");
+        if (description == null) {
+            return;
+        }
+        out.println("Enter lines as code:D|C:amount (e.g. 6000:D:150), blank line to finish.");
+        List<String> lines = new ArrayList<>();
+        while (true) {
+            String line = in.readLine("Line " + (lines.size() + 1) + ": ");
+            if (line == null) {
+                return;
+            }
+            if (line.isEmpty()) {
+                break;
+            }
+            lines.add(line);
+        }
+        show(out, () -> AccountingView.posted(service.postJournalEntry(MANUAL_SOURCE,
+                AccountingInput.date(date, LocalDate.now()), description,
+                lines.stream().map(AccountingInput::journalLine).toList()), service.listAccounts()));
     }
 
     // ------------------------------------------------------------------ helpers

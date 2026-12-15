@@ -1,10 +1,16 @@
 package com.ospringerp.accounting.core.view;
 
 import com.ospringerp.accounting.api.Account;
+import com.ospringerp.accounting.api.JournalEntry;
+import com.ospringerp.accounting.api.JournalLine;
+import com.ospringerp.accounting.api.LedgerLine;
 import com.ospringerp.accounting.api.TaxCalculation;
 import com.ospringerp.accounting.api.TaxCode;
 import com.ospringerp.common.ConsoleTable;
+import com.ospringerp.common.Money;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * All Accounting console output. The Spring menu and the OSGi Gogo commands BOTH print these strings, so the
@@ -54,9 +60,55 @@ public final class AccountingView {
         return "Tax calculation" + NL + table.render();
     }
 
+    // ------------------------------------------------------------------ UC-ACC-02 journal and ledger
+
+    public static String journal(List<JournalEntry> entries) {
+        ConsoleTable table = new ConsoleTable("Entry", "Date", "Source", "Description", "Amount");
+        for (JournalEntry e : entries) {
+            table.addRow(e.id(), e.date(), e.sourceDocumentId(), e.description(), totalDebits(e));
+        }
+        return "Journal entries (" + entries.size() + ")" + NL + table.render();
+    }
+
+    /** One entry with its lines; {@code accounts} supplies the account names. */
+    public static String journalEntry(JournalEntry e, List<Account> accounts) {
+        Map<String, String> names = new HashMap<>();
+        accounts.forEach(a -> names.put(a.id(), a.name()));
+        ConsoleTable table = new ConsoleTable("Account", "Name", "Debit", "Credit");
+        for (JournalLine line : e.lines()) {
+            table.addRow(line.accountCode(), names.getOrDefault(line.accountCode(), "?"),
+                    blankIfZero(line.debit()), blankIfZero(line.credit()));
+        }
+        table.addRow("", "Total", totalDebits(e), totalDebits(e));
+        return String.format("Journal entry %s  date %s  source %s%n%s%n", e.id(), e.date(), e.sourceDocumentId(),
+                e.description()) + table.render();
+    }
+
+    public static String posted(JournalEntry e, List<Account> accounts) {
+        return "Posted." + NL + journalEntry(e, accounts);
+    }
+
+    public static String ledger(Account account, List<LedgerLine> lines) {
+        ConsoleTable table = new ConsoleTable("Date", "Entry", "Source", "Description", "Debit", "Credit", "Balance");
+        for (LedgerLine l : lines) {
+            table.addRow(l.date(), l.entryId(), l.sourceDocumentId(), l.description(),
+                    blankIfZero(l.debit()), blankIfZero(l.credit()), l.balance());
+        }
+        return String.format("Ledger %s %s (%s, normal side %s)%n", account.id(), account.name(), account.type(),
+                account.type().debitNormal() ? "Dr" : "Cr") + table.render();
+    }
+
     // ------------------------------------------------------------------ common
 
     public static String error(String message) {
         return "ERROR: " + message + NL;
+    }
+
+    private static Money totalDebits(JournalEntry e) {
+        return e.lines().stream().map(JournalLine::debit).reduce(Money.ZERO, Money::plus);
+    }
+
+    private static Object blankIfZero(Money money) {
+        return money.equals(Money.ZERO) ? "" : money;
     }
 }

@@ -1,6 +1,7 @@
 package com.ospringerp.accounting.core.view;
 
 import com.ospringerp.accounting.api.AccountType;
+import com.ospringerp.accounting.api.JournalLine;
 import com.ospringerp.common.Money;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -57,9 +58,26 @@ public final class AccountingInput {
         }
     }
 
-    /** {@code yyyy-mm-dd}; blank gives {@code defaultDate}. */
+    /**
+     * One journal line: account code, D (debit) or C (credit), amount, separated by ':' or spaces,
+     * e.g. {@code 6100:D:120.00} or {@code 1000 C 120}.
+     */
+    public static JournalLine journalLine(String text) {
+        String[] parts = text == null ? new String[0] : text.trim().split("\\s*:\\s*|\\s+");
+        if (parts.length != 3) {
+            throw new IllegalArgumentException("Not a journal line: " + text + " (use code:D|C:amount, e.g. 6000:D:150)");
+        }
+        Money amount = positiveMoney(parts[2]);
+        return switch (parts[1].toUpperCase(Locale.ROOT)) {
+            case "D", "DR" -> JournalLine.debit(parts[0], amount);
+            case "C", "CR" -> JournalLine.credit(parts[0], amount);
+            default -> throw new IllegalArgumentException("Side must be D (debit) or C (credit): " + text);
+        };
+    }
+
+    /** {@code yyyy-mm-dd}; blank or {@code today} gives {@code defaultDate}. */
     public static LocalDate date(String text, LocalDate defaultDate) {
-        if (text == null || text.isBlank()) {
+        if (text == null || text.isBlank() || text.trim().equalsIgnoreCase("today")) {
             return defaultDate;
         }
         try {
