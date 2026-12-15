@@ -15,6 +15,8 @@ import com.ospringerp.accounting.api.AccountingService;
 import com.ospringerp.accounting.api.JournalEntry;
 import com.ospringerp.accounting.api.JournalLine;
 import com.ospringerp.common.Money;
+import com.ospringerp.invoicing.api.AgingLine;
+import com.ospringerp.invoicing.api.AgingReport;
 import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.invoicing.api.InvoicePosting;
 import com.ospringerp.invoicing.api.InvoiceStatus;
@@ -417,6 +419,71 @@ class InvoicingServiceImplTest {
         InvoicingServiceImpl muchLater = serviceOn(TODAY.plusYears(1));
         assertTrue(muchLater.sendOverdueReminders().isEmpty());
         assertTrue(muchLater.listReminders().isEmpty());
+    }
+
+    // ---------- UC-IVC-06 Generate AR/AP aging report ----------
+
+    @Test
+    @DisplayName("TC-IVC-31 AR and AP are reported separately, per partner, with totals")
+    void agingSeparatesArAndAp() {
+        AgingReport ar = service.agingReport(InvoiceType.CUSTOMER_INVOICE);
+        assertEquals(TODAY, ar.asOf());
+        assertEquals(List.of(new AgingLine("C-003", "Hotel Seri Pantai", Money.of("5840.00"),
+                Money.ZERO, Money.ZERO, Money.ZERO, Money.ZERO)), ar.lines());
+
+        AgingReport ap = service.agingReport(InvoiceType.VENDOR_BILL);
+        assertEquals("V-001", ap.lines().get(0).partnerId());
+        assertEquals(Money.of("4800.00"), ap.lines().get(0).days1To30(), "BILL-001 is 9 days overdue");
+        assertEquals(Money.of("4800.00"), ap.totals().total());
+    }
+
+    @Test
+    @DisplayName("TC-IVC-32 amounts move between groups exactly at 0/1, 30/31, 60/61 and 90/91 days overdue")
+    void agingBoundaries() {
+        Money due = Money.of("5840.00");
+        assertEquals(due, arTotalsAfter(0).current());
+        assertEquals(due, arTotalsAfter(1).days1To30());
+        assertEquals(due, arTotalsAfter(30).days1To30());
+        assertEquals(due, arTotalsAfter(31).days31To60());
+        assertEquals(due, arTotalsAfter(60).days31To60());
+        assertEquals(due, arTotalsAfter(61).days61To90());
+        assertEquals(due, arTotalsAfter(90).days61To90());
+        assertEquals(due, arTotalsAfter(91).over90());
+        assertEquals(due, arTotalsAfter(500).over90());
+    }
+
+    @Test
+    @DisplayName("TC-IVC-33 invoices of one partner are added up, using only the amount still due")
+    void agingAddsUpPerPartner() {
+        accountingReturnsEntry();
+        service.registerPayment("INV-001", Money.of("840.00"), TODAY);
+        String id = service.createCustomerInvoice("SO-005", "C-003", "Hotel Seri Pantai", Money.of("100.00")).id();
+        service.updateDraftInvoice(id, Money.of("100.00"), TODAY.minusDays(20));
+        service.setPaymentTerm(id, PaymentTerm.NET_7);
+        service.validateInvoice(id);
+
+        AgingReport report = service.agingReport(InvoiceType.CUSTOMER_INVOICE);
+        assertEquals(1, report.lines().size());
+        assertEquals(Money.of("5000.00"), report.lines().get(0).current());
+        assertEquals(Money.of("100.00"), report.lines().get(0).days1To30());
+        assertEquals(Money.of("5100.00"), report.totals().total());
+    }
+
+    @Test
+    @DisplayName("TC-IVC-34 draft, cancelled and paid invoices are left out")
+    void agingLeavesOutNotOwed() {
+        accountingReturnsEntry();
+        service.registerPayment("INV-001", Money.of("5840.00"), TODAY);
+        service.cancelInvoice(draftInvoice().id());
+        draftInvoice();
+        AgingReport report = service.agingReport(InvoiceType.CUSTOMER_INVOICE);
+        assertTrue(report.lines().isEmpty());
+        assertEquals(Money.ZERO, report.totals().total());
+    }
+
+    /** AR totals the given number of days after INV-001 was due. */
+    private AgingLine arTotalsAfter(int days) {
+        return serviceOn(LocalDate.of(2026, 12, 18).plusDays(days)).agingReport(InvoiceType.CUSTOMER_INVOICE).totals();
     }
 
     private void assertPaymentRejected(Money amount, LocalDate date) {

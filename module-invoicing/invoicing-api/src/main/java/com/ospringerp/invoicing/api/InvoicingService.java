@@ -15,7 +15,7 @@ import java.util.Optional;
  *   <li>UC3 Register full or partial payments</li>
  *   <li>UC4 Calculate due dates from payment terms</li>
  *   <li>UC5 Send overdue invoice reminders</li>
- *   <li>TODO UC6 Generate AR/AP aging report</li>
+ *   <li>UC6 Generate AR/AP aging report</li>
  * </ul>
  */
 public interface InvoicingService {
@@ -98,6 +98,11 @@ public interface InvoicingService {
 
     /** All sent reminders, ordered by id. */
     List<Reminder> listReminders();
+
+    // ---------- UC6 Generate AR/AP aging report ----------
+
+    /** Validated, unpaid invoices (AR) or bills (AP) as of today, per partner and days overdue. */
+    AgingReport agingReport(InvoiceType type);
 
     // ---------- Contract methods used by other modules ----------
 

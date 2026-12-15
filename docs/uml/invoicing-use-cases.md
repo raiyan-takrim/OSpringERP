@@ -11,7 +11,7 @@ re-engineered as framework-independent components; no deftERP code was copied.
 
 | Actor | Role |
 |---|---|
-| Accounts Clerk | Lists, views, creates, edits, cancels and validates invoices and bills; sets payment terms; registers payments; sends overdue reminders |
+| Accounts Clerk | Lists, views, creates, edits, cancels and validates invoices and bills; sets payment terms; registers payments; sends overdue reminders; views the aging report |
 | Accounting module | Secondary actor via `AccountingService`: `postJournalEntry` |
 | Sales module | Secondary actor via `InvoicingService`: `createCustomerInvoice`, `findInvoiceBySource`, `outstandingAmount` |
 | Procurement module | Secondary actor via `InvoicingService`: `createVendorBill`, `findInvoiceBySource` |
@@ -202,3 +202,36 @@ because the company owes that money itself.
 **Limitation:** sending is simulated: the message is shown on the console and recorded, not emailed.
 **Includes / extends:** none
 **Spring entry point:** `InvoicingMenu` options 13-15 &nbsp;|&nbsp; **OSGi entry point:** none yet
+
+---
+
+## UC-IVC-06 Generate AR/AP aging report
+
+| Field | Description |
+|---|---|
+| **Use case ID** | UC-IVC-06 |
+| **Use case name** | Generate AR/AP aging report |
+| **Module / Owner** | Invoicing & Payments / Kristern Lim Yu Xi |
+| **Primary actor** | Accounts Clerk |
+| **Secondary actors** | none |
+| **Description** | Shows how much customers owe (AR) and how much is owed to vendors (AP), by days overdue. |
+| **Pre-conditions** | None. |
+| **Post-conditions (success)** | Report shown; nothing is changed. |
+| **Post-conditions (failure)** | None (read only). |
+| **Trigger** | Option 16. |
+
+**Main flow**
+
+1. Clerk chooses the aging report.
+2. System finds OPEN and PARTIALLY_PAID invoices and bills.
+3. System groups the amount still due by partner and days overdue as of today.
+4. System shows the AR report, then the AP report, each with a total row.
+
+**Alternative / exception flows**
+
+- 2a. Nothing unpaid: "Nothing outstanding."
+
+**Business rules:** groups are not due, 1-30, 31-60, 61-90 and over 90 days overdue; only the amount still due counts;
+draft, cancelled and paid invoices are left out.
+**Includes / extends:** none
+**Spring entry point:** `InvoicingMenu` option 16 &nbsp;|&nbsp; **OSGi entry point:** none yet

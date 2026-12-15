@@ -6,6 +6,8 @@ import com.ospringerp.accounting.api.JournalLine;
 import com.ospringerp.accounting.api.StandardAccounts;
 import com.ospringerp.common.IdGenerator;
 import com.ospringerp.common.Money;
+import com.ospringerp.invoicing.api.AgingLine;
+import com.ospringerp.invoicing.api.AgingReport;
 import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.invoicing.api.InvoicePosting;
 import com.ospringerp.invoicing.api.InvoiceStatus;
@@ -22,10 +24,13 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 
 /** Invoicing business logic in plain Java (no Spring or OSGi). */
 public class InvoicingServiceImpl implements InvoicingService {
@@ -110,7 +115,7 @@ public class InvoicingServiceImpl implements InvoicingService {
     @Override
     public synchronized PaymentResult registerPayment(String invoiceId, Money amount, LocalDate date) {
         Invoice invoice = requireInvoice(invoiceId);
-        if (invoice.status() != InvoiceStatus.OPEN && invoice.status() != InvoiceStatus.PARTIALLY_PAID) {
+        if (!isPayable(invoice)) {
             throw new IllegalStateException(invoice.id() + " is " + invoice.status()
                     + ": only OPEN or PARTIALLY_PAID invoices can be paid");
         }
@@ -171,7 +176,7 @@ public class InvoicingServiceImpl implements InvoicingService {
         LocalDate today = LocalDate.now(clock);
         return repository.findAll().stream()
                 .filter(i -> i.type() == InvoiceType.CUSTOMER_INVOICE)
-                .filter(i -> i.status() == InvoiceStatus.OPEN || i.status() == InvoiceStatus.PARTIALLY_PAID)
+                .filter(InvoicingServiceImpl::isPayable)
                 .filter(i -> i.dueDate().isBefore(today))
                 .sorted(Comparator.comparing(Invoice::dueDate))
                 .toList();
@@ -197,6 +202,45 @@ public class InvoicingServiceImpl implements InvoicingService {
     @Override
     public List<Reminder> listReminders() {
         return reminders.findAll();
+    }
+
+    @Override
+    public AgingReport agingReport(InvoiceType type) {
+        LocalDate today = LocalDate.now(clock);
+        Map<String, String> names = new TreeMap<>();
+        Map<String, Money[]> amounts = new TreeMap<>();
+        Money[] totals = emptyBuckets();
+        for (Invoice invoice : listInvoices(type)) {
+            if (isPayable(invoice)) {
+                int bucket = agingBucket(ChronoUnit.DAYS.between(invoice.dueDate(), today));
+                names.put(invoice.partnerId(), invoice.partnerName());
+                Money[] partner = amounts.computeIfAbsent(invoice.partnerId(), id -> emptyBuckets());
+                partner[bucket] = partner[bucket].plus(invoice.amountDue());
+                totals[bucket] = totals[bucket].plus(invoice.amountDue());
+            }
+        }
+        List<AgingLine> lines = amounts.entrySet().stream()
+                .map(e -> agingLine(e.getKey(), names.get(e.getKey()), e.getValue()))
+                .toList();
+        return new AgingReport(type, today, lines, agingLine("", "TOTAL", totals));
+    }
+
+    /** 0 = not overdue, 1 = 1-30 days, 2 = 31-60, 3 = 61-90, 4 = over 90. */
+    private static int agingBucket(long daysOverdue) {
+        if (daysOverdue <= 0) {
+            return 0;
+        }
+        return (int) Math.min(4, (daysOverdue - 1) / 30 + 1);
+    }
+
+    private static Money[] emptyBuckets() {
+        Money[] buckets = new Money[5];
+        Arrays.fill(buckets, Money.ZERO);
+        return buckets;
+    }
+
+    private static AgingLine agingLine(String partnerId, String partnerName, Money[] b) {
+        return new AgingLine(partnerId, partnerName, b[0], b[1], b[2], b[3], b[4]);
     }
 
     @Override
@@ -249,6 +293,11 @@ public class InvoicingServiceImpl implements InvoicingService {
         return new Invoice(invoice.id(), invoice.type(), invoice.sourceDocumentId(), invoice.partnerId(),
                 invoice.partnerName(), invoice.invoiceDate(), invoice.dueDate(), status, invoice.amount(),
                 invoice.amountPaid());
+    }
+
+    /** Validated and not fully paid. */
+    private static boolean isPayable(Invoice invoice) {
+        return invoice.status() == InvoiceStatus.OPEN || invoice.status() == InvoiceStatus.PARTIALLY_PAID;
     }
 
     private static void requireDraft(Invoice invoice, String action) {

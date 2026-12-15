@@ -2,6 +2,8 @@ package com.ospringerp.invoicing.core.view;
 
 import com.ospringerp.common.ConsoleTable;
 import com.ospringerp.common.Money;
+import com.ospringerp.invoicing.api.AgingLine;
+import com.ospringerp.invoicing.api.AgingReport;
 import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.invoicing.api.InvoicePosting;
 import com.ospringerp.invoicing.api.InvoiceStatus;
@@ -100,6 +102,24 @@ public final class InvoicingView {
                     r.daysOverdue(), r.amountDue());
         }
         return "Reminders\n" + table.render();
+    }
+
+    public static String aging(AgingReport report) {
+        boolean customer = report.type() == InvoiceType.CUSTOMER_INVOICE;
+        String title = (customer ? "Accounts Receivable" : "Accounts Payable") + " aging as of " + report.asOf() + "\n";
+        if (report.lines().isEmpty()) {
+            return title + "Nothing outstanding.\n";
+        }
+        ConsoleTable table = new ConsoleTable(customer ? "Customer" : "Vendor", "Not Due", "1-30 Days", "31-60 Days",
+                "61-90 Days", "Over 90 Days", "Total");
+        report.lines().forEach(line -> addAging(table, line));
+        addAging(table, report.totals());
+        return title + table.render();
+    }
+
+    private static void addAging(ConsoleTable table, AgingLine e) {
+        table.addRow((e.partnerId() + " " + e.partnerName()).trim(), e.current(), e.days1To30(), e.days31To60(),
+                e.days61To90(), e.over90(), e.total());
     }
 
     /** Numbered payment terms to choose from. */

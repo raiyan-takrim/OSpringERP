@@ -76,6 +76,15 @@ To get an overdue invoice before 2026-12-19: create INV-003 (option 5), date it 
 | TC-IVC-29 | One reminder per day | After TC-IVC-28 | Option 14 again | "No reminders to send"; a new one is possible the next day (unit test) | Pass | - | `oneReminderPerDay` | |
 | TC-IVC-30 | Nothing owed | No overdue invoices | Options 13 and 14 | "No overdue customer invoices."; "No reminders to send" | Pass | - | `noReminderWhenNothingOwed` | |
 
+### UC-IVC-06 Generate AR/AP aging report
+
+| TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
+|---|---|---|---|---|---|---|---|---|
+| TC-IVC-31 | AR and AP report | Seed data loaded, before 2026-12-19 | Option 16 | AR: C-003 RM 5,840.00 not due; AP: V-001 RM 4,800.00 in 1-30 days | Pass | - | `agingSeparatesArAndAp` | |
+| TC-IVC-32 | Group boundaries | - | (unit test only) | Changes group at 0/1, 30/31, 60/61 and 90/91 days | Pass | - | `agingBoundaries` | n/a |
+| TC-IVC-33 | Totals per partner | Part payment and a second invoice | (unit test only) | Only the amount still due is added up | Pass | - | `agingAddsUpPerPartner` | n/a |
+| TC-IVC-34 | Nothing owed | INV-001 and BILL-001 paid (option 10) | Option 16 | "Nothing outstanding." for AR and AP | Pass | - | `agingLeavesOutNotOwed` | |
+
 ---
 
 # User acceptance testing (UAT)

@@ -57,6 +57,7 @@ public class InvoicingMenu implements ModuleMenu {
             out.println("13. List overdue customer invoices");
             out.println("14. Send overdue reminders");
             out.println("15. List sent reminders");
+            out.println("16. AR/AP aging report");
             out.println("0. Back");
             Integer choice = in.readInt("Choose: ");
             if (choice == null || choice == 0) {
@@ -79,6 +80,11 @@ public class InvoicingMenu implements ModuleMenu {
                     case 13 -> out.print(InvoicingView.overdue(service.listOverdueInvoices()));
                     case 14 -> out.print(InvoicingView.sentReminders(service.sendOverdueReminders()));
                     case 15 -> out.print(InvoicingView.reminders(service.listReminders()));
+                    case 16 -> {
+                        out.print(InvoicingView.aging(service.agingReport(InvoiceType.CUSTOMER_INVOICE)));
+                        out.println();
+                        out.print(InvoicingView.aging(service.agingReport(InvoiceType.VENDOR_BILL)));
+                    }
                     default -> out.println("Unknown option.");
                 }
             } catch (IllegalArgumentException | IllegalStateException e) {
