@@ -3,7 +3,9 @@ package com.ospringerp.invoicing.spring;
 import com.ospringerp.accounting.api.AccountingService;
 import com.ospringerp.invoicing.api.InvoicingService;
 import com.ospringerp.invoicing.core.repository.InMemoryInvoiceRepository;
+import com.ospringerp.invoicing.core.repository.InMemoryPaymentRepository;
 import com.ospringerp.invoicing.core.repository.InvoiceRepository;
+import com.ospringerp.invoicing.core.repository.PaymentRepository;
 import com.ospringerp.invoicing.core.seed.InvoicingSeedData;
 import com.ospringerp.invoicing.core.service.InvoicingServiceImpl;
 import org.springframework.context.annotation.Bean;
@@ -21,8 +23,16 @@ public class InvoicingConfig {
     }
 
     @Bean
+    public PaymentRepository invoicingPaymentRepository() {
+        PaymentRepository repository = new InMemoryPaymentRepository();
+        InvoicingSeedData.loadPayments(repository);
+        return repository;
+    }
+
+    @Bean
     public InvoicingService invoicingService(InvoiceRepository invoicingInvoiceRepository,
+                                             PaymentRepository invoicingPaymentRepository,
                                              AccountingService accountingService) {
-        return new InvoicingServiceImpl(invoicingInvoiceRepository, accountingService);
+        return new InvoicingServiceImpl(invoicingInvoiceRepository, invoicingPaymentRepository, accountingService);
     }
 }

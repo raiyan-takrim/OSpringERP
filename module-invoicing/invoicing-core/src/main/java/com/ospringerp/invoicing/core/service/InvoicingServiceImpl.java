@@ -11,7 +11,10 @@ import com.ospringerp.invoicing.api.InvoicePosting;
 import com.ospringerp.invoicing.api.InvoiceStatus;
 import com.ospringerp.invoicing.api.InvoiceType;
 import com.ospringerp.invoicing.api.InvoicingService;
+import com.ospringerp.invoicing.api.Payment;
+import com.ospringerp.invoicing.api.PaymentResult;
 import com.ospringerp.invoicing.core.repository.InvoiceRepository;
+import com.ospringerp.invoicing.core.repository.PaymentRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -26,18 +29,22 @@ public class InvoicingServiceImpl implements InvoicingService {
     static final int DEFAULT_PAYMENT_DAYS = 30;
 
     private final InvoiceRepository repository;
+    private final PaymentRepository payments;
     private final AccountingService accountingService;
     private final Clock clock;
     private final IdGenerator invoiceIds;
     private final IdGenerator billIds;
 
-    public InvoicingServiceImpl(InvoiceRepository repository, AccountingService accountingService) {
-        this(repository, accountingService, Clock.systemDefaultZone());
+    public InvoicingServiceImpl(InvoiceRepository repository, PaymentRepository payments,
+                                AccountingService accountingService) {
+        this(repository, payments, accountingService, Clock.systemDefaultZone());
     }
 
     /** For tests: a fixed clock makes "today" predictable. */
-    public InvoicingServiceImpl(InvoiceRepository repository, AccountingService accountingService, Clock clock) {
+    public InvoicingServiceImpl(InvoiceRepository repository, PaymentRepository payments,
+                                AccountingService accountingService, Clock clock) {
         this.repository = Objects.requireNonNull(repository, "repository");
+        this.payments = Objects.requireNonNull(payments, "payments");
         this.accountingService = Objects.requireNonNull(accountingService, "accountingService");
         this.clock = Objects.requireNonNull(clock, "clock");
         this.invoiceIds = new IdGenerator("INV", count(InvoiceType.CUSTOMER_INVOICE));
@@ -64,12 +71,7 @@ public class InvoicingServiceImpl implements InvoicingService {
         Invoice invoice = requireInvoice(invoiceId);
         requireDraft(invoice, "edited");
         requirePositive(amount);
-        if (invoiceDate == null) {
-            throw new IllegalArgumentException("Invoice date is required");
-        }
-        if (invoiceDate.isAfter(LocalDate.now(clock))) {
-            throw new IllegalArgumentException("Invoice date must not be in the future (was " + invoiceDate + ")");
-        }
+        requireNotFuture(invoiceDate, "Invoice date");
         long paymentDays = ChronoUnit.DAYS.between(invoice.invoiceDate(), invoice.dueDate());
         return repository.save(new Invoice(invoice.id(), invoice.type(), invoice.sourceDocumentId(),
                 invoice.partnerId(), invoice.partnerName(), invoiceDate, invoiceDate.plusDays(paymentDays),
@@ -97,6 +99,52 @@ public class InvoicingServiceImpl implements InvoicingService {
                 List.of(JournalLine.debit(debit, invoice.amount()), JournalLine.credit(credit, invoice.amount())));
         Invoice open = repository.save(withStatus(invoice, InvoiceStatus.OPEN));
         return new InvoicePosting(open, entry.id(), debit, credit);
+    }
+
+    @Override
+    public synchronized PaymentResult registerPayment(String invoiceId, Money amount, LocalDate date) {
+        Invoice invoice = requireInvoice(invoiceId);
+        if (invoice.status() != InvoiceStatus.OPEN && invoice.status() != InvoiceStatus.PARTIALLY_PAID) {
+            throw new IllegalStateException(invoice.id() + " is " + invoice.status()
+                    + ": only OPEN or PARTIALLY_PAID invoices can be paid");
+        }
+        requirePositive(amount);
+        if (amount.compareTo(invoice.amountDue()) > 0) {
+            throw new IllegalArgumentException("Payment " + amount + " is more than the amount due "
+                    + invoice.amountDue());
+        }
+        requireNotFuture(date, "Payment date");
+        if (date.isBefore(invoice.invoiceDate())) {
+            throw new IllegalArgumentException("Payment date must not be before the invoice date "
+                    + invoice.invoiceDate());
+        }
+
+        boolean customer = invoice.type() == InvoiceType.CUSTOMER_INVOICE;
+        String debit = customer ? StandardAccounts.CASH_AT_BANK : StandardAccounts.ACCOUNTS_PAYABLE;
+        String credit = customer ? StandardAccounts.ACCOUNTS_RECEIVABLE : StandardAccounts.CASH_AT_BANK;
+        String paymentId = new IdGenerator("PAY", payments.findAll().size()).next();
+        String description = "Payment for " + invoice.id() + ": " + invoice.partnerName();
+        // Post first, so nothing is saved if Accounting refuses.
+        JournalEntry entry = accountingService.postJournalEntry(paymentId, date, description,
+                List.of(JournalLine.debit(debit, amount), JournalLine.credit(credit, amount)));
+
+        Money paid = invoice.amountPaid().plus(amount);
+        InvoiceStatus status = paid.equals(invoice.amount()) ? InvoiceStatus.PAID : InvoiceStatus.PARTIALLY_PAID;
+        Invoice updated = repository.save(new Invoice(invoice.id(), invoice.type(), invoice.sourceDocumentId(),
+                invoice.partnerId(), invoice.partnerName(), invoice.invoiceDate(), invoice.dueDate(), status,
+                invoice.amount(), paid));
+        Payment payment = payments.save(new Payment(paymentId, invoice.id(), date, amount, entry.id()));
+        return new PaymentResult(payment, new InvoicePosting(updated, entry.id(), debit, credit));
+    }
+
+    @Override
+    public List<Payment> listPayments() {
+        return payments.findAll();
+    }
+
+    @Override
+    public List<Payment> listPayments(String invoiceId) {
+        return payments.findAll().stream().filter(p -> p.invoiceId().equals(invoiceId)).toList();
     }
 
     @Override
@@ -161,6 +209,15 @@ public class InvoicingServiceImpl implements InvoicingService {
     private static void requirePositive(Money amount) {
         if (amount == null || amount.compareTo(Money.ZERO) <= 0) {
             throw new IllegalArgumentException("Amount must be positive (was " + amount + ")");
+        }
+    }
+
+    private void requireNotFuture(LocalDate date, String field) {
+        if (date == null) {
+            throw new IllegalArgumentException(field + " is required");
+        }
+        if (date.isAfter(LocalDate.now(clock))) {
+            throw new IllegalArgumentException(field + " must not be in the future (was " + date + ")");
         }
     }
 

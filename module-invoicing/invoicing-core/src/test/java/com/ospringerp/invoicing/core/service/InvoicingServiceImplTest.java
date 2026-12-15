@@ -19,7 +19,10 @@ import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.invoicing.api.InvoicePosting;
 import com.ospringerp.invoicing.api.InvoiceStatus;
 import com.ospringerp.invoicing.api.InvoiceType;
+import com.ospringerp.invoicing.api.Payment;
+import com.ospringerp.invoicing.api.PaymentResult;
 import com.ospringerp.invoicing.core.repository.InMemoryInvoiceRepository;
+import com.ospringerp.invoicing.core.repository.InMemoryPaymentRepository;
 import com.ospringerp.invoicing.core.seed.InvoicingSeedData;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -47,8 +50,10 @@ class InvoicingServiceImplTest {
     void setUp() {
         InMemoryInvoiceRepository repository = new InMemoryInvoiceRepository();
         InvoicingSeedData.load(repository);
+        InMemoryPaymentRepository payments = new InMemoryPaymentRepository();
+        InvoicingSeedData.loadPayments(payments);
         Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.systemDefault()).toInstant(), ZoneId.systemDefault());
-        service = new InvoicingServiceImpl(repository, accountingService, clock);
+        service = new InvoicingServiceImpl(repository, payments, accountingService, clock);
     }
 
     @Test
@@ -240,6 +245,93 @@ class InvoicingServiceImplTest {
         assertThrows(IllegalStateException.class, () -> service.updateDraftInvoice(id, Money.of("1.00"), TODAY));
         assertThrows(IllegalStateException.class, () -> service.cancelInvoice(id));
         verify(accountingService, times(1)).postJournalEntry(any(), any(), any(), any());
+    }
+
+    // ---------- UC-IVC-03 Register full or partial payments ----------
+
+    @Test
+    @DisplayName("TC-IVC-18 a full customer payment posts Dr 1000 / Cr 1100 and makes the invoice PAID")
+    void payInFull() {
+        accountingReturnsEntry();
+        Money amount = Money.of("5840.00");
+        PaymentResult result = service.registerPayment("INV-001", amount, TODAY);
+
+        assertEquals(new Payment("PAY-002", "INV-001", TODAY, amount, "JE-001"), result.payment());
+        assertEquals(InvoiceStatus.PAID, result.posting().invoice().status());
+        assertEquals(Money.ZERO, result.posting().invoice().amountDue());
+        assertEquals(result.posting().invoice(), service.findInvoice("INV-001").orElseThrow());
+        assertEquals(Money.ZERO, service.outstandingAmount("C-003"));
+        verify(accountingService).postJournalEntry(eq("PAY-002"), eq(TODAY), anyString(),
+                eq(List.of(JournalLine.debit("1000", amount), JournalLine.credit("1100", amount))));
+    }
+
+    @Test
+    @DisplayName("TC-IVC-19 partial payments make the invoice PARTIALLY_PAID, then PAID when nothing is due")
+    void payInParts() {
+        accountingReturnsEntry();
+        Invoice partly = service.registerPayment("INV-001", Money.of("2000.00"), TODAY).posting().invoice();
+        assertEquals(InvoiceStatus.PARTIALLY_PAID, partly.status());
+        assertEquals(Money.of("3840.00"), partly.amountDue());
+        assertEquals(Money.of("3840.00"), service.outstandingAmount("C-003"));
+
+        Invoice paid = service.registerPayment("INV-001", Money.of("3840.00"), TODAY).posting().invoice();
+        assertEquals(InvoiceStatus.PAID, paid.status());
+        assertEquals(List.of("PAY-002", "PAY-003"),
+                service.listPayments("INV-001").stream().map(Payment::id).toList());
+        assertEquals(3, service.listPayments().size());
+    }
+
+    @Test
+    @DisplayName("TC-IVC-20 a vendor bill payment posts Dr 2000 / Cr 1000")
+    void payVendorBill() {
+        accountingReturnsEntry();
+        Money amount = Money.of("4800.00");
+        assertEquals(InvoiceStatus.PAID, service.registerPayment("BILL-001", amount, TODAY).posting().invoice().status());
+        verify(accountingService).postJournalEntry(eq("PAY-002"), eq(TODAY), anyString(),
+                eq(List.of(JournalLine.debit("2000", amount), JournalLine.credit("1000", amount))));
+    }
+
+    @Test
+    @DisplayName("TC-IVC-21 rejects overpayment, non-positive amounts and invalid dates; nothing is posted")
+    void paymentInvalidValues() {
+        Money ok = Money.of("10.00");
+        assertPaymentRejected(Money.of("5840.01"), TODAY);
+        assertPaymentRejected(Money.ZERO, TODAY);
+        assertPaymentRejected(Money.of("-1.00"), TODAY);
+        assertPaymentRejected(null, TODAY);
+        assertPaymentRejected(ok, null);
+        assertPaymentRejected(ok, TODAY.plusDays(1));
+        assertPaymentRejected(ok, LocalDate.of(2026, 11, 17));
+        assertEquals(Money.of("5840.00"), service.outstandingAmount("C-003"));
+        verifyNoInteractions(accountingService);
+    }
+
+    @Test
+    @DisplayName("TC-IVC-22 only OPEN or PARTIALLY_PAID invoices can be paid")
+    void paymentInvalidStatus() {
+        Money ok = Money.of("10.00");
+        String id = draftInvoice().id();
+        assertThrows(IllegalArgumentException.class, () -> service.registerPayment("INV-999", ok, TODAY));
+        assertThrows(IllegalStateException.class, () -> service.registerPayment(id, ok, TODAY), "DRAFT");
+        assertThrows(IllegalStateException.class, () -> service.registerPayment("INV-002", ok, TODAY), "PAID");
+        service.cancelInvoice(id);
+        assertThrows(IllegalStateException.class, () -> service.registerPayment(id, ok, TODAY), "CANCELLED");
+        verifyNoInteractions(accountingService);
+    }
+
+    @Test
+    @DisplayName("TC-IVC-23 if Accounting refuses the entry, no payment is saved and the invoice is unchanged")
+    void accountingRefusesPayment() {
+        when(accountingService.postJournalEntry(any(), any(), any(), any()))
+                .thenThrow(new IllegalArgumentException("Period is closed"));
+        Invoice before = service.findInvoice("INV-001").orElseThrow();
+        assertThrows(IllegalArgumentException.class, () -> service.registerPayment("INV-001", Money.of("10.00"), TODAY));
+        assertEquals(before, service.findInvoice("INV-001").orElseThrow());
+        assertTrue(service.listPayments("INV-001").isEmpty());
+    }
+
+    private void assertPaymentRejected(Money amount, LocalDate date) {
+        assertThrows(IllegalArgumentException.class, () -> service.registerPayment("INV-001", amount, date));
     }
 
     private void accountingReturnsEntry() {

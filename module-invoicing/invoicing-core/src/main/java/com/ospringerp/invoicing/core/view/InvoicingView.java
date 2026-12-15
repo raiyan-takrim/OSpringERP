@@ -1,10 +1,13 @@
 package com.ospringerp.invoicing.core.view;
 
 import com.ospringerp.common.ConsoleTable;
+import com.ospringerp.common.Money;
 import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.invoicing.api.InvoicePosting;
 import com.ospringerp.invoicing.api.InvoiceStatus;
 import com.ospringerp.invoicing.api.InvoiceType;
+import com.ospringerp.invoicing.api.Payment;
+import com.ospringerp.invoicing.api.PaymentResult;
 import java.util.List;
 
 /** Console output for Invoicing, shared by Spring and OSGi. */
@@ -38,9 +41,32 @@ public final class InvoicingView {
     public static String validated(InvoicePosting posting) {
         Invoice e = posting.invoice();
         return "Validated " + e.id() + ". It is now " + e.status() + ".\n"
-                + "Posted " + posting.journalEntryId() + " to Accounting: debit " + posting.debitAccount()
-                + ", credit " + posting.creditAccount() + ", " + e.amount() + "\n"
+                + posted(posting, e.amount())
                 + detail(e);
+    }
+
+    /** Payment result with its journal entry. */
+    public static String paid(PaymentResult result) {
+        Payment p = result.payment();
+        Invoice e = result.posting().invoice();
+        return "Registered " + p.id() + " for " + e.id() + ": " + p.amount() + " on " + p.date()
+                + ". It is now " + e.status() + ".\n"
+                + posted(result.posting(), p.amount())
+                + detail(e);
+    }
+
+    public static String payments(List<Payment> items) {
+        ConsoleTable table = new ConsoleTable("ID", "Invoice", "Date", "Amount", "Journal Entry");
+        for (Payment p : items) {
+            table.addRow(p.id(), p.invoiceId(), p.date(), p.amount(),
+                    p.journalEntryId() == null ? "-" : p.journalEntryId());
+        }
+        return "Payments\n" + table.render();
+    }
+
+    private static String posted(InvoicePosting posting, Money amount) {
+        return "Posted " + posting.journalEntryId() + " to Accounting: debit " + posting.debitAccount()
+                + ", credit " + posting.creditAccount() + ", " + amount + "\n";
     }
 
     /** Shows "-" when cancelled, so it does not look paid. */

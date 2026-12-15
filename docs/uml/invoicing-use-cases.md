@@ -11,7 +11,7 @@ re-engineered as framework-independent components; no deftERP code was copied.
 
 | Actor | Role |
 |---|---|
-| Accounts Clerk | Lists, views, creates, edits, cancels and validates invoices and bills |
+| Accounts Clerk | Lists, views, creates, edits, cancels and validates invoices and bills; registers payments |
 | Accounting module | Secondary actor via `AccountingService`: `postJournalEntry` |
 | Sales module | Secondary actor via `InvoicingService`: `createCustomerInvoice`, `findInvoiceBySource`, `outstandingAmount` |
 | Procurement module | Secondary actor via `InvoicingService`: `createVendorBill`, `findInvoiceBySource` |
@@ -93,3 +93,41 @@ call those modules (no dependency cycles, see `docs/api-contracts.md`).
 debit Purchases (5000), credit Accounts Payable (2000); each invoice is posted once.
 **Includes / extends:** <<include>> Post journal entry (Accounting)
 **Spring entry point:** `InvoicingMenu` option 9 &nbsp;|&nbsp; **OSGi entry point:** none yet
+
+---
+
+## UC-IVC-03 Register full or partial payments
+
+| Field | Description |
+|---|---|
+| **Use case ID** | UC-IVC-03 |
+| **Use case name** | Register full or partial payments |
+| **Module / Owner** | Invoicing & Payments / Kristern Lim Yu Xi |
+| **Primary actor** | Accounts Clerk |
+| **Secondary actors** | Accounting module (posts the journal entry) |
+| **Description** | Records money received for an invoice or paid for a bill, in full or in parts. |
+| **Pre-conditions** | The invoice or bill is OPEN or PARTIALLY_PAID. |
+| **Post-conditions (success)** | Payment saved and posted; amount due reduced; status PARTIALLY_PAID or PAID. |
+| **Post-conditions (failure)** | Nothing saved or posted; error message shown. |
+| **Trigger** | Option 10. Option 11 lists all payments; option 4 shows the payments of one invoice. |
+
+**Main flow**
+
+1. Clerk enters the invoice or bill id.
+2. Clerk enters the amount (blank = pay in full) and the date (blank = today).
+3. System checks the status, amount and date.
+4. System posts the payment to Accounting.
+5. System saves the payment, updates the invoice and shows both.
+
+**Alternative / exception flows**
+
+- 1a. Unknown id: "Unknown invoice: INV-999".
+- 3a. Wrong status: "INV-002 is PAID: only OPEN or PARTIALLY_PAID invoices can be paid".
+- 3b. Too much: "Payment RM 9,999.00 is more than the amount due RM 5,840.00".
+- 3c. Amount zero or negative, or date in the future or before the invoice date: error message.
+- 4a. Accounting refuses the entry: its error is shown and nothing is saved.
+
+**Business rules:** customer payment = debit Cash at Bank (1000), credit Accounts Receivable (1100); vendor payment =
+debit Accounts Payable (2000), credit Cash at Bank (1000); no overpayment; payments are never changed or deleted.
+**Includes / extends:** <<include>> Post journal entry (Accounting)
+**Spring entry point:** `InvoicingMenu` options 10-11 &nbsp;|&nbsp; **OSGi entry point:** none yet

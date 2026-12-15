@@ -3,7 +3,9 @@ package com.ospringerp.invoicing.osgi;
 import com.ospringerp.accounting.api.AccountingService;
 import com.ospringerp.invoicing.api.InvoicingService;
 import com.ospringerp.invoicing.core.repository.InMemoryInvoiceRepository;
+import com.ospringerp.invoicing.core.repository.InMemoryPaymentRepository;
 import com.ospringerp.invoicing.core.repository.InvoiceRepository;
+import com.ospringerp.invoicing.core.repository.PaymentRepository;
 import com.ospringerp.invoicing.core.seed.InvoicingSeedData;
 import com.ospringerp.invoicing.core.service.InvoicingServiceImpl;
 import com.ospringerp.osgi.support.RequiredServices;
@@ -22,6 +24,7 @@ public class InvoicingActivator implements BundleActivator, RequiredServices.Lif
 
     private BundleContext context;
     private InvoiceRepository repository;
+    private PaymentRepository payments;
     private RequiredServices required;
 
     private ServiceRegistration<InvoicingService> serviceRegistration;
@@ -32,6 +35,8 @@ public class InvoicingActivator implements BundleActivator, RequiredServices.Lif
         this.context = context;
         repository = new InMemoryInvoiceRepository(); // data survives Accounting restarts
         InvoicingSeedData.load(repository);
+        payments = new InMemoryPaymentRepository();
+        InvoicingSeedData.loadPayments(payments);
         required = new RequiredServices(context, "invoicing", this, AccountingService.class);
         required.open();
     }
@@ -43,7 +48,8 @@ public class InvoicingActivator implements BundleActivator, RequiredServices.Lif
 
     @Override
     public void start(RequiredServices.Services services) {
-        InvoicingService service = new InvoicingServiceImpl(repository, services.get(AccountingService.class));
+        InvoicingService service = new InvoicingServiceImpl(repository, payments,
+                services.get(AccountingService.class));
 
         Dictionary<String, Object> props = new Hashtable<>();
         props.put("module", "invoicing");

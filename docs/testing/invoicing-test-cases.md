@@ -2,12 +2,12 @@
 
 Owner: Kristern Lim Yu Xi. Copied from `test-case-template.md`.
 
-- **Spring result:** "Pass" means the JUnit test passed (`.\mvnw.cmd clean install`, 2026-12-15). The main flows and
+- **Spring result:** "Pass" means the JUnit test passed (`.\mvnw.cmd clean install`, 2026-12-16). The main flows and
   errors were also run through the Spring menu, with scripted input.
 - **OSGi result:** only `invoicing:list` exists so far; the other Gogo commands are a later stage. "-" = not run.
 - **Screenshots:** not taken yet. "n/a" = only testable in a unit test.
 - **Spring menu path:** main menu `4` (Invoicing & Payments), then the option number shown in Steps.
-- **Seed data:** INV-001 (OPEN), INV-002 (PAID), BILL-001 (OPEN).
+- **Seed data:** INV-001 (OPEN), INV-002 (PAID by PAY-001), BILL-001 (OPEN).
 - **Unit tests:** `InvoicingServiceImplTest`, with Accounting mocked; "today" = 2026-12-14.
 
 Run the unit tests only:
@@ -44,6 +44,17 @@ Run the unit tests only:
 | TC-IVC-15 | Validate (invalid) | - | Option 9: INV-001 (OPEN), INV-002 (PAID), a cancelled invoice, INV-999 | "only DRAFT invoices can be validated"; unknown invoice error; nothing posted | Pass | - | `validateInvalid` | |
 | TC-IVC-16 | Accounting refuses the entry | Accounting throws | (unit test only) | Invoice stays DRAFT and editable | Pass | - | `accountingRefusesEntry` | n/a |
 | TC-IVC-17 | Validated invoice is locked | INV-003 OPEN | Options 7, 8 and 9 on INV-003 | "only DRAFT invoices can be edited / cancelled / validated"; posted once | Pass | - | `validatedInvoiceIsLocked` | |
+
+### UC-IVC-03 Register full or partial payments
+
+| TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
+|---|---|---|---|---|---|---|---|---|
+| TC-IVC-18 | Pay in full | INV-001 OPEN | Option 10: INV-001, blank, blank | PAID, RM 0.00 due; debit 1000, credit 1100 | Pass | - | `payInFull` | |
+| TC-IVC-19 | Pay in parts | INV-001 OPEN | Option 10: INV-001, 2000; then 3840; then option 4: INV-001 | PARTIALLY_PAID, RM 3,840.00 due; then PAID; both payments listed | Pass | - | `payInParts` | |
+| TC-IVC-20 | Pay vendor bill | BILL-001 OPEN | Option 10: BILL-001, blank, blank | PAID; debit 2000, credit 1000 | Pass | - | `payVendorBill` | |
+| TC-IVC-21 | Payment (invalid values) | INV-001 OPEN | Option 10: more than due; 0; future date; date before the invoice | Error message; nothing posted | Pass | - | `paymentInvalidValues` | |
+| TC-IVC-22 | Payment (invalid status) | - | Option 10: a DRAFT, INV-002 (PAID), a cancelled invoice, INV-999 | "only OPEN or PARTIALLY_PAID invoices can be paid"; unknown invoice error | Pass | - | `paymentInvalidStatus` | |
+| TC-IVC-23 | Accounting refuses the entry | Accounting throws | (unit test only) | No payment saved; invoice unchanged | Pass | - | `accountingRefusesPayment` | n/a |
 
 ---
 

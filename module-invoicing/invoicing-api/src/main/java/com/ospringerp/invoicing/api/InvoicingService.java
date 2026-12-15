@@ -12,7 +12,7 @@ import java.util.Optional;
  * <ul>
  *   <li>UC1 Manage customer invoices and vendor bills</li>
  *   <li>UC2 Validate invoice from draft to open</li>
- *   <li>TODO UC3 Register full or partial payments</li>
+ *   <li>UC3 Register full or partial payments</li>
  *   <li>TODO UC4 Calculate due dates from payment terms</li>
  *   <li>TODO UC5 Send overdue invoice reminders</li>
  *   <li>TODO UC6 Generate AR/AP aging report</li>
@@ -56,6 +56,23 @@ public interface InvoicingService {
      * @throws IllegalStateException    not DRAFT
      */
     InvoicePosting validateInvoice(String invoiceId);
+
+    // ---------- UC3 Register full or partial payments ----------
+
+    /**
+     * Registers a payment and posts it to Accounting. The invoice becomes PAID, or PARTIALLY_PAID if money is still due.
+     *
+     * @throws IllegalArgumentException unknown id, amount not positive or more than due, date missing, in the future
+     *                                  or before the invoice date, or Accounting refuses the entry
+     * @throws IllegalStateException    not OPEN or PARTIALLY_PAID
+     */
+    PaymentResult registerPayment(String invoiceId, Money amount, LocalDate date);
+
+    /** All payments, ordered by id. */
+    List<Payment> listPayments();
+
+    /** Payments of one invoice or bill, ordered by id; empty if none. */
+    List<Payment> listPayments(String invoiceId);
 
     // ---------- Contract methods used by other modules ----------
 
