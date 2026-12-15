@@ -1,15 +1,20 @@
 package com.ospringerp.accounting.core.service;
 
 import com.ospringerp.accounting.api.Account;
+import com.ospringerp.accounting.api.BalanceSheet;
 import com.ospringerp.accounting.api.AccountNotFoundException;
 import com.ospringerp.accounting.api.AccountType;
 import com.ospringerp.accounting.api.AccountingService;
 import com.ospringerp.accounting.api.JournalEntry;
 import com.ospringerp.accounting.api.JournalLine;
 import com.ospringerp.accounting.api.LedgerLine;
+import com.ospringerp.accounting.api.ProfitAndLoss;
 import com.ospringerp.accounting.api.StandardAccounts;
+import com.ospringerp.accounting.api.StatementLine;
 import com.ospringerp.accounting.api.TaxCalculation;
 import com.ospringerp.accounting.api.TaxCode;
+import com.ospringerp.accounting.api.TrialBalance;
+import com.ospringerp.accounting.api.TrialBalanceLine;
 import com.ospringerp.accounting.core.repository.AccountRepository;
 import com.ospringerp.accounting.core.repository.JournalEntryRepository;
 import com.ospringerp.accounting.core.repository.TaxCodeRepository;
@@ -40,6 +45,7 @@ public class AccountingServiceImpl implements AccountingService {
     private static final Pattern ACCOUNT_CODE = Pattern.compile("\\d{4}");
     private static final Pattern TAX_CODE = Pattern.compile("[A-Z0-9-]{2,12}");
     private static final BigDecimal HUNDRED_PERCENT = BigDecimal.valueOf(100);
+    static final String NET_PROFIT_TO_DATE = "Net profit to date (not yet closed)";
     /** Invoicing posts to these codes, so they must always exist and stay active. */
     private static final Set<String> STANDARD_ACCOUNTS = Set.of(StandardAccounts.CASH_AT_BANK,
             StandardAccounts.ACCOUNTS_RECEIVABLE, StandardAccounts.ACCOUNTS_PAYABLE,
@@ -233,7 +239,91 @@ public class AccountingServiceImpl implements AccountingService {
         return ledger;
     }
 
+    // ------------------------------------------------------------------ financial statements
+
+    @Override
+    public TrialBalance trialBalance(LocalDate asOf) {
+        requireDate(asOf, "As-of date");
+        List<TrialBalanceLine> lines = new ArrayList<>();
+        Money totalDebit = Money.ZERO;
+        Money totalCredit = Money.ZERO;
+        for (Account account : accounts.findAll()) {
+            Money balance = balance(account, onOrBefore(asOf));
+            if (balance.equals(Money.ZERO)) {
+                continue;
+            }
+            // a positive balance sits on the normal side; a negative one on the opposite side
+            boolean debitColumn = account.type().debitNormal() != balance.isNegative();
+            Money amount = balance.isNegative() ? Money.ZERO.minus(balance) : balance;
+            Money debit = debitColumn ? amount : Money.ZERO;
+            Money credit = debitColumn ? Money.ZERO : amount;
+            lines.add(new TrialBalanceLine(account.id(), account.name(), account.type(), debit, credit));
+            totalDebit = totalDebit.plus(debit);
+            totalCredit = totalCredit.plus(credit);
+        }
+        return new TrialBalance(asOf, lines, totalDebit, totalCredit);
+    }
+
+    @Override
+    public ProfitAndLoss profitAndLoss(LocalDate from, LocalDate to) {
+        requireDate(from, "From date");
+        requireDate(to, "To date");
+        if (from.isAfter(to)) {
+            throw new IllegalArgumentException("From date " + from + " is after to date " + to);
+        }
+        Predicate<JournalEntry> inRange = e -> !e.date().isBefore(from) && !e.date().isAfter(to);
+        List<StatementLine> income = statementLines(AccountType.INCOME, inRange);
+        List<StatementLine> expenses = statementLines(AccountType.EXPENSE, inRange);
+        Money totalIncome = total(income);
+        Money totalExpenses = total(expenses);
+        return new ProfitAndLoss(from, to, income, expenses, totalIncome, totalExpenses,
+                totalIncome.minus(totalExpenses));
+    }
+
+    @Override
+    public BalanceSheet balanceSheet(LocalDate asOf) {
+        requireDate(asOf, "As-of date");
+        Predicate<JournalEntry> upToDate = onOrBefore(asOf);
+        List<StatementLine> assets = statementLines(AccountType.ASSET, upToDate);
+        List<StatementLine> liabilities = statementLines(AccountType.LIABILITY, upToDate);
+        List<StatementLine> equity = new ArrayList<>(statementLines(AccountType.EQUITY, upToDate));
+        Money profitToDate = total(statementLines(AccountType.INCOME, upToDate))
+                .minus(total(statementLines(AccountType.EXPENSE, upToDate)));
+        if (!profitToDate.equals(Money.ZERO)) {
+            equity.add(new StatementLine("", NET_PROFIT_TO_DATE, profitToDate));
+        }
+        return new BalanceSheet(asOf, assets, liabilities, equity, total(assets), total(liabilities), total(equity));
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    private static Predicate<JournalEntry> onOrBefore(LocalDate date) {
+        return e -> !e.date().isAfter(date);
+    }
+
+    private static void requireDate(LocalDate date, String what) {
+        if (date == null) {
+            throw new IllegalArgumentException(what + " is required");
+        }
+    }
+
+    /** Non-zero balances of all accounts of one type, over the entries accepted by {@code filter}. */
+    private List<StatementLine> statementLines(AccountType type, Predicate<JournalEntry> filter) {
+        List<StatementLine> lines = new ArrayList<>();
+        for (Account account : accounts.findAll()) {
+            if (account.type() == type) {
+                Money balance = balance(account, filter);
+                if (!balance.equals(Money.ZERO)) {
+                    lines.add(new StatementLine(account.id(), account.name(), balance));
+                }
+            }
+        }
+        return lines;
+    }
+
+    private static Money total(List<StatementLine> lines) {
+        return lines.stream().map(StatementLine::amount).reduce(Money.ZERO, Money::plus);
+    }
 
     private Account requireAccount(String code) {
         return accounts.findById(code).orElseThrow(() -> new AccountNotFoundException(code));

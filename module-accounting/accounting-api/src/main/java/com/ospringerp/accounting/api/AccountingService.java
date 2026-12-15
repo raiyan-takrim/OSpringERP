@@ -117,4 +117,27 @@ public interface AccountingService {
      * @throws AccountNotFoundException if the code is unknown
      */
     List<LedgerLine> ledger(String accountCode);
+
+    // ------------------------------------------------------------------ UC-ACC-03 financial statements
+
+    /**
+     * UC-ACC-03: trial balance of all entries dated on or before {@code asOf}.
+     *
+     * @throws IllegalArgumentException if {@code asOf} is null
+     */
+    TrialBalance trialBalance(LocalDate asOf);
+
+    /**
+     * UC-ACC-03: profit &amp; loss of the entries dated {@code from} to {@code to}, both included.
+     *
+     * @throws IllegalArgumentException if a date is null or {@code from} is after {@code to}
+     */
+    ProfitAndLoss profitAndLoss(LocalDate from, LocalDate to);
+
+    /**
+     * UC-ACC-03: balance sheet of all entries dated on or before {@code asOf}.
+     *
+     * @throws IllegalArgumentException if {@code asOf} is null
+     */
+    BalanceSheet balanceSheet(LocalDate asOf);
 }
