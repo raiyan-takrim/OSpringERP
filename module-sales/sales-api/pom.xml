@@ -19,6 +19,15 @@
             <groupId>com.ospringerp</groupId>
             <artifactId>erp-common</artifactId>
         </dependency>
+        <!-- API-only cross-module types returned by SalesService (DeliveryOrder, Invoice). -->
+        <dependency>
+            <groupId>com.ospringerp</groupId>
+            <artifactId>inventory-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.ospringerp</groupId>
+            <artifactId>invoicing-api</artifactId>
+        </dependency>
     </dependencies>
 
     <build>
