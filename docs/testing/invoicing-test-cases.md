@@ -5,8 +5,8 @@ Owner: Kristern Lim Yu Xi. Copied from `test-case-template.md`.
 - **Spring result:** "Pass" means the JUnit test passed (`.\mvnw.cmd clean install`, 2026-12-16). The main flows and
   errors were also run through the Spring menu, with scripted input.
 - **OSGi result:** only `invoicing:list` exists so far; the other Gogo commands are a later stage. "-" = not run.
-- **Screenshots:** in `docs/report/screenshots/`, all from one Spring session on 2026-12-16. Blank = no screenshot in the
-  demo set; "n/a" = only testable in a unit test.
+- **Screenshots:** in `docs/report/screenshots/`, from two Spring sessions on 2026-12-16, so invoice ids can differ
+  from the steps below. "n/a" = only testable in a unit test.
 - **Spring menu path:** main menu `4` (Invoicing & Payments), then the option number shown in Steps.
 - **Seed data:** INV-001 (OPEN), INV-002 (PAID by PAY-001), BILL-001 (OPEN).
 - **Unit tests:** `InvoicingServiceImplTest`, with Accounting mocked; "today" = 2026-12-14.
@@ -23,16 +23,16 @@ Run the unit tests only:
 
 | TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
 |---|---|---|---|---|---|---|---|---|
-| TC-IVC-01 | List all | Seed data loaded | Option 1 | BILL-001, INV-001, INV-002 | Pass | Pass (`invoicing:list`) | `listReturnsSeedData` | |
+| TC-IVC-01 | List all | Seed data loaded | Option 1 | BILL-001, INV-001, INV-002 | Pass | Pass (`invoicing:list`) | `listReturnsSeedData` | ivc-01-spring.png |
 | TC-IVC-02 | Create customer invoice | SO-002 not invoiced | Option 5: SO-002, C-002, Syarikat Pejabat Moden, 2520.00 | "Created INV-003 (DRAFT)", due today + 30 | Pass | - | `createCustomerInvoice` | ivc-02-spring.png |
-| TC-IVC-03 | Create vendor bill | PO-002 not billed | Option 6: PO-002, V-002, Besi Kuat Hardware, 1350 | "Created BILL-002 (DRAFT)" | Pass | - | `createVendorBill` | |
-| TC-IVC-04 | Create (invalid) | - | Amount 0; SO-003 again | "Amount must be positive"; "SO-003 already has an invoice" | Pass | - | `rejectsInvalid` | |
+| TC-IVC-03 | Create vendor bill | PO-002 not billed | Option 6: PO-002, V-002, Besi Kuat Hardware, 1350 | "Created BILL-002 (DRAFT)" | Pass | - | `createVendorBill` | ivc-03-spring.png |
+| TC-IVC-04 | Create (invalid) | - | Amount 0; SO-003 again | "Amount must be positive"; "SO-003 already has an invoice" | Pass | - | `rejectsInvalid` | ivc-04-spring(1).png, ivc-04-spring(2).png |
 | TC-IVC-05 | Outstanding total per partner | - | (unit test only) | C-003 RM 5,840.00; C-001 RM 0.00 | Pass | - | `outstandingAmount` | n/a |
-| TC-IVC-06 | List by type | Seed data loaded | Option 2; option 3 | INV-001 and INV-002; BILL-001 | Pass | - | `listByType` | |
-| TC-IVC-07 | View | - | Option 4: INV-001; INV-999 | INV-001 details; "Unknown invoice: INV-999" | Pass | - | `findInvoice` | |
-| TC-IVC-08 | Edit draft | INV-003 DRAFT | Option 7: INV-003, new amount, earlier date | Amount and date updated; due date still 30 days later | Pass | - | `updateDraft` | |
-| TC-IVC-09 | Edit (invalid) | - | Option 7: INV-001 (OPEN); future date; amount 0 or negative; INV-999 | Error message; invoice unchanged | Pass | - | `updateDraftInvalid` | |
-| TC-IVC-10 | Cancel draft | INV-003 DRAFT | Option 8: INV-003; then option 5 for SO-002 again | INV-003 CANCELLED, original amount kept, Due shows "-"; new invoice is INV-004 | Pass | - | `cancelDraft`, `InvoicingViewTest` | |
+| TC-IVC-06 | List by type | Seed data loaded | Option 2; option 3 | INV-001 and INV-002; BILL-001 | Pass | - | `listByType` | ivc-06-spring.png |
+| TC-IVC-07 | View | - | Option 4: INV-001; INV-999 | INV-001 details; "Unknown invoice: INV-999" | Pass | - | `findInvoice` | ivc-07-spring(1).png, ivc-07-spring(2).png |
+| TC-IVC-08 | Edit draft | INV-003 DRAFT | Option 7: INV-003, new amount, earlier date | Amount and date updated; due date still 30 days later | Pass | - | `updateDraft` | ivc-08-spring.png |
+| TC-IVC-09 | Edit (invalid) | - | Option 7: INV-001 (OPEN); future date; amount 0 or negative; INV-999 | Error message; invoice unchanged | Pass | - | `updateDraftInvalid` | ivc-09-spring(1).png, ivc-09-spring(2).png |
+| TC-IVC-10 | Cancel draft | INV-003 DRAFT | Option 8: INV-003; then option 5 for SO-002 again | INV-003 CANCELLED, original amount kept, Due shows "-"; new invoice is INV-004 | Pass | - | `cancelDraft`, `InvoicingViewTest` | ivc-10-spring.png |
 | TC-IVC-11 | Cancel (invalid) | - | Option 8: INV-001 (OPEN), INV-002 (PAID), INV-003 twice, INV-999 | "only DRAFT invoices can be cancelled"; unknown invoice error | Pass | - | `cancelInvalid` | ivc-11-spring.png |
 | TC-IVC-12 | Create with missing values | - | (unit test only; the menu asks again if blank) | Error; nothing saved | Pass | - | `createRequiresText` | n/a |
 
@@ -41,20 +41,20 @@ Run the unit tests only:
 | TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
 |---|---|---|---|---|---|---|---|---|
 | TC-IVC-13 | Validate customer invoice | INV-003 DRAFT | Option 9: INV-003 | INV-003 OPEN; "Posted JE-001 to Accounting: debit 1100, credit 4000" | Pass | - | `validateCustomerInvoice` | ivc-13-spring.png |
-| TC-IVC-14 | Validate vendor bill | BILL-002 DRAFT | Option 9: BILL-002 | BILL-002 OPEN; debit 5000, credit 2000 | Pass | - | `validateVendorBill` | |
+| TC-IVC-14 | Validate vendor bill | BILL-002 DRAFT | Option 9: BILL-002 | BILL-002 OPEN; debit 5000, credit 2000 | Pass | - | `validateVendorBill` | ivc-14-spring.png |
 | TC-IVC-15 | Validate (invalid) | - | Option 9: INV-001 (OPEN), INV-002 (PAID), a cancelled invoice, INV-999 | "only DRAFT invoices can be validated"; unknown invoice error; nothing posted | Pass | - | `validateInvalid` | ivc-15-spring.png |
 | TC-IVC-16 | Accounting refuses the entry | Accounting throws | (unit test only) | Invoice stays DRAFT and editable | Pass | - | `accountingRefusesEntry` | n/a |
-| TC-IVC-17 | Validated invoice is locked | INV-003 OPEN | Options 7, 8 and 9 on INV-003 | "only DRAFT invoices can be edited / cancelled / validated"; posted once | Pass | - | `validatedInvoiceIsLocked` | |
+| TC-IVC-17 | Validated invoice is locked | INV-003 OPEN | Options 7, 8 and 9 on INV-003 | "only DRAFT invoices can be edited / cancelled / validated"; posted once | Pass | - | `validatedInvoiceIsLocked` | ivc-17-spring.png |
 
 ### UC-IVC-03 Register full or partial payments
 
 | TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
 |---|---|---|---|---|---|---|---|---|
-| TC-IVC-18 | Pay in full | INV-001 OPEN | Option 10: INV-001, blank, blank | PAID, RM 0.00 due; debit 1000, credit 1100 | Pass | - | `payInFull` | |
+| TC-IVC-18 | Pay in full | INV-001 OPEN | Option 10: INV-001, blank, blank | PAID, RM 0.00 due; debit 1000, credit 1100 | Pass | - | `payInFull` | ivc-18-spring.png |
 | TC-IVC-19 | Pay in parts | INV-001 OPEN | Option 10: INV-001, 2000; then 3840; then option 4: INV-001 | PARTIALLY_PAID, RM 3,840.00 due; then PAID; both payments listed | Pass | - | `payInParts` | ivc-19-spring(1).png, ivc-19-spring(2).png |
-| TC-IVC-20 | Pay vendor bill | BILL-001 OPEN | Option 10: BILL-001, blank, blank | PAID; debit 2000, credit 1000 | Pass | - | `payVendorBill` | |
+| TC-IVC-20 | Pay vendor bill | BILL-001 OPEN | Option 10: BILL-001, blank, blank | PAID; debit 2000, credit 1000 | Pass | - | `payVendorBill` | ivc-20-spring.png |
 | TC-IVC-21 | Payment (invalid values) | INV-001 OPEN | Option 10: more than due; 0; future date; date before the invoice | Error message; nothing posted | Pass | - | `paymentInvalidValues` | ivc-21-spring.png |
-| TC-IVC-22 | Payment (invalid status) | - | Option 10: a DRAFT, INV-002 (PAID), a cancelled invoice, INV-999 | "only OPEN or PARTIALLY_PAID invoices can be paid"; unknown invoice error | Pass | - | `paymentInvalidStatus` | |
+| TC-IVC-22 | Payment (invalid status) | - | Option 10: a DRAFT, INV-002 (PAID), a cancelled invoice, INV-999 | "only OPEN or PARTIALLY_PAID invoices can be paid"; unknown invoice error | Pass | - | `paymentInvalidStatus` | ivc-22-spring.png |
 | TC-IVC-23 | Accounting refuses the entry | Accounting throws | (unit test only) | No payment saved; invoice unchanged | Pass | - | `accountingRefusesPayment` | n/a |
 
 ### UC-IVC-04 Calculate due dates from payment terms
@@ -62,7 +62,7 @@ Run the unit tests only:
 | TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
 |---|---|---|---|---|---|---|---|---|
 | TC-IVC-24 | Set payment terms | INV-003 DRAFT | Option 12: INV-003, 2 (Net 7) | Due date = invoice date + 7 days; "Terms: Net 7" | Pass | - | `setPaymentTerm`, `InvoicingViewTest.showsTerms` | ivc-24-spring.png |
-| TC-IVC-25 | Terms kept when the date changes | INV-003 DRAFT, Net 7 | Option 7: INV-003, blank, earlier date | Due date still 7 days after the new invoice date | Pass | - | `termsKeptWhenDateChanges` | |
+| TC-IVC-25 | Terms kept when the date changes | INV-003 DRAFT, Net 7 | Option 7: INV-003, blank, earlier date | Due date still 7 days after the new invoice date | Pass | - | `termsKeptWhenDateChanges` | ivc-25-spring.png |
 | TC-IVC-26 | Set terms (invalid) | - | Option 12: INV-001 (OPEN); INV-999; choice 9 | Error message; due date unchanged | Pass | - | `setPaymentTermInvalid` | ivc-26-spring.png |
 
 ### UC-IVC-05 Send overdue invoice reminders
@@ -75,7 +75,7 @@ To get an overdue invoice before 2026-12-19: create INV-003 (option 5), date it 
 | TC-IVC-27 | List overdue invoices | INV-003 overdue | Option 13 | INV-003 listed; BILL-001 (a vendor bill) not listed | Pass | - | `listOverdue` | ivc-28-spring(1).png |
 | TC-IVC-28 | Send reminders | INV-003 overdue | Option 14; then option 15 | Message to the customer with days overdue and amount due; REM-001 in the history | Pass | - | `sendReminders` | ivc-28-spring(1).png, ivc-28-spring(2).png, ivc-28-spring(3).png |
 | TC-IVC-29 | One reminder per day | After TC-IVC-28 | Option 14 again | "No reminders to send"; a new one is possible the next day (unit test) | Pass | - | `oneReminderPerDay` | ivc-29-spring.png |
-| TC-IVC-30 | Nothing owed | No overdue invoices | Options 13 and 14 | "No overdue customer invoices."; "No reminders to send" | Pass | - | `noReminderWhenNothingOwed` | |
+| TC-IVC-30 | Nothing owed | No overdue invoices | Options 13 and 14 | "No overdue customer invoices."; "No reminders to send" | Pass | - | `noReminderWhenNothingOwed` | ivc-30-spring.png |
 
 ### UC-IVC-06 Generate AR/AP aging report
 
@@ -84,7 +84,7 @@ To get an overdue invoice before 2026-12-19: create INV-003 (option 5), date it 
 | TC-IVC-31 | AR and AP report | Seed data loaded, before 2026-12-19 | Option 16 | AR: C-003 RM 5,840.00 not due; AP: V-001 RM 4,800.00 in 1-30 days. (In the screenshot INV-001 is already paid and INV-003 is overdue) | Pass | - | `agingSeparatesArAndAp` | ivc-31-spring.png |
 | TC-IVC-32 | Group boundaries | - | (unit test only) | Changes group at 0/1, 30/31, 60/61 and 90/91 days | Pass | - | `agingBoundaries` | n/a |
 | TC-IVC-33 | Totals per partner | Part payment and a second invoice | (unit test only) | Only the amount still due is added up | Pass | - | `agingAddsUpPerPartner` | n/a |
-| TC-IVC-34 | Nothing owed | INV-001 and BILL-001 paid (option 10) | Option 16 | "Nothing outstanding." for AR and AP | Pass | - | `agingLeavesOutNotOwed` | |
+| TC-IVC-34 | Nothing owed | INV-001 and BILL-001 paid (option 10) | Option 16 | "Nothing outstanding." for AR and AP | Pass | - | `agingLeavesOutNotOwed` | ivc-34-spring.png |
 
 ---
 
