@@ -19,6 +19,11 @@
             <groupId>com.ospringerp</groupId>
             <artifactId>accounting-core</artifactId>
         </dependency>
+        <!-- Declared directly (it also comes through accounting-core) so Embed-Dependency can find it. -->
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.osgi</groupId>
             <artifactId>osgi.core</artifactId>
@@ -41,6 +46,18 @@
                         </Private-Package>
                         <!-- Nothing exported: other bundles only see accounting-api. -->
                         <Export-Package>!*</Export-Package>
+                        <!-- OpenPDF (PDF export) travels INSIDE this bundle as a private jar on its
+                             Bundle-ClassPath, so the runtime needs no extra bundle. -->
+                        <Embed-Dependency>openpdf;inline=false</Embed-Dependency>
+                        <Embed-Transitive>false</Embed-Transitive>
+                        <!-- OpenPDF's signing (BouncyCastle), font shaping (FOP) and ICU support are optional
+                             and unused by the export, so the bundle must resolve without them. -->
+                        <Import-Package>
+                            org.bouncycastle.*;resolution:=optional,
+                            org.apache.fop.*;resolution:=optional,
+                            com.ibm.icu.*;resolution:=optional,
+                            *
+                        </Import-Package>
                     </instructions>
                 </configuration>
             </plugin>
