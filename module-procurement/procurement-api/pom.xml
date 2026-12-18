@@ -19,6 +19,11 @@
             <groupId>com.ospringerp</groupId>
             <artifactId>erp-common</artifactId>
         </dependency>
+        <!-- UC3: createVendorBill returns Invoicing's Invoice record (API only). -->
+        <dependency>
+            <groupId>com.ospringerp</groupId>
+            <artifactId>invoicing-api</artifactId>
+        </dependency>
     </dependencies>
 
     <build>
