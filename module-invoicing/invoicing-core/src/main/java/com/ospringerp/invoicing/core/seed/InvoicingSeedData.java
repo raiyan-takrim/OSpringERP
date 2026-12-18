@@ -4,7 +4,9 @@ import com.ospringerp.common.Money;
 import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.invoicing.api.InvoiceStatus;
 import com.ospringerp.invoicing.api.InvoiceType;
+import com.ospringerp.invoicing.api.Payment;
 import com.ospringerp.invoicing.core.repository.InvoiceRepository;
+import com.ospringerp.invoicing.core.repository.PaymentRepository;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -32,5 +34,10 @@ public final class InvoicingSeedData {
 
     public static void load(InvoiceRepository repository) {
         data().forEach(repository::save);
+    }
+
+    /** The payment that made INV-002 PAID. */
+    public static void loadPayments(PaymentRepository repository) {
+        repository.save(new Payment("PAY-001", "INV-002", LocalDate.of(2026, 11, 16), Money.of("1850.00"), null));
     }
 }
