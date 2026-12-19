@@ -3,7 +3,11 @@ package com.ospringerp.sales.osgi;
 import com.ospringerp.sales.api.SalesService;
 import com.ospringerp.sales.core.view.SalesView;
 
-/** Gogo commands {@code sales:list} and {@code sales:check <productId> <qty>}. */
+/**
+ * Gogo commands for Sales. So far only {@code sales:list} and {@code sales:check <productId> <qty>}:
+ * the full use cases run in the Spring menu.
+ * TODO (OSGi stage): add one command per use case, printing the same SalesView output as the Spring menu.
+ */
 public class SalesCommands {
 
     private final SalesService service;

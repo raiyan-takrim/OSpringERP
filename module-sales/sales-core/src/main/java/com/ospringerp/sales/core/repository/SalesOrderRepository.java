@@ -12,4 +12,6 @@ public interface SalesOrderRepository {
     Optional<SalesOrder> findById(String id);
 
     SalesOrder save(SalesOrder order);
+
+    void deleteById(String id);
 }
