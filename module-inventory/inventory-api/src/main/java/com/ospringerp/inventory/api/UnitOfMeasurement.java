@@ -7,5 +7,4 @@ package com.ospringerp.inventory.api;
  * @param name        measurement name
  */
 public record UnitOfMeasurement(String id, String name) {
-
 }

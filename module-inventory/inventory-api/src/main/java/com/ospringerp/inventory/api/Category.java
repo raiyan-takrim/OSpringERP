@@ -7,5 +7,4 @@ package com.ospringerp.inventory.api;
  * @param name        category name
  */
 public record Category(String id, String name) {
-
 }

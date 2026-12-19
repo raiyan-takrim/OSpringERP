@@ -25,6 +25,24 @@ public interface InventoryService {
     /** UC: list all products, ordered by id. */
     List<Product> listProducts();
 
+    /** UC: add a product. */
+    Product addProduct(String sku, String name, String category, String uom, int qtyOnHand, int qtyReserved, int minQty, int maxQty);
+
+    /** UC: update a product. */
+    Product updateProduct(String id, ProductUpdate updatePayload);
+
+    /** UC: add a category. */
+    Category addCategory(String name);
+
+    /** UC: update a category. */
+    Category updateCategory(String id, String name);
+
+    /** UC: add a unit of measurement. */
+    UnitOfMeasurement addUoM(String name);
+
+    /** UC: update a unit of measurement. */
+    UnitOfMeasurement updateUoM(String id, String name);
+
     /** Contract (Sales, Procurement): finds one product; empty if the id is unknown. */
     Optional<Product> findProduct(String productId);
 

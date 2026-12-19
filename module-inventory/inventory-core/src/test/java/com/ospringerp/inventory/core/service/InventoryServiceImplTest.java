@@ -11,8 +11,7 @@ import com.ospringerp.inventory.api.DeliveryStatus;
 import com.ospringerp.inventory.api.InsufficientStockException;
 import com.ospringerp.inventory.api.Product;
 import com.ospringerp.inventory.api.ProductNotFoundException;
-import com.ospringerp.inventory.core.repository.InMemoryDeliveryOrderRepository;
-import com.ospringerp.inventory.core.repository.InMemoryProductRepository;
+import com.ospringerp.inventory.core.repository.*;
 import com.ospringerp.inventory.core.seed.InventorySeedData;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,9 +26,11 @@ class InventoryServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        InMemoryProductRepository repository = new InMemoryProductRepository();
-        InventorySeedData.load(repository);
-        service = new InventoryServiceImpl(repository, new InMemoryDeliveryOrderRepository());
+        InMemoryProductRepository productRepository = new InMemoryProductRepository();
+        InMemoryCategoryRepository categoryRepository = new InMemoryCategoryRepository();
+        InMemoryMeasurementRepository measurementRepository = new InMemoryMeasurementRepository();
+        InventorySeedData.load(productRepository, categoryRepository, measurementRepository);
+        service = new InventoryServiceImpl(productRepository, categoryRepository, measurementRepository, new InMemoryDeliveryOrderRepository(), new InMemoryStockMovementRepository());
     }
 
     @Test
