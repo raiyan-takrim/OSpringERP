@@ -25,6 +25,12 @@ public interface InventoryService {
     /** UC: list all products, ordered by id. */
     List<Product> listProducts();
 
+    /** UC: list all categories, ordered by id. */
+    List<Category> listCategories();
+
+    /** UC: list all units of measurement, ordered by id. */
+    List<UnitOfMeasurement> listUoMs();
+
     /** UC: view stock movement history, ordered by id. */
     List<StockMovement> viewStockMovementHistory();
 

@@ -44,6 +44,16 @@ public class InventoryServiceImpl implements InventoryService {
     }
 
     @Override
+    public List<Category> listCategories() {
+        return categories.findAll();
+    }
+
+    @Override
+    public List<UnitOfMeasurement> listUoMs() {
+        return measurements.findAll();
+    }
+
+    @Override
     public List<StockMovement> viewStockMovementHistory() {
         return stockMovements.findAll();
     }
