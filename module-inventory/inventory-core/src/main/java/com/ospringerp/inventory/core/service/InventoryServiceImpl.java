@@ -4,10 +4,8 @@ import com.ospringerp.common.IdGenerator;
 import com.ospringerp.inventory.api.*;
 import com.ospringerp.inventory.core.repository.*;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
+import javax.swing.text.html.Option;
+import java.util.*;
 
 /**
  * Inventory business logic. Plain Java: the repositories arrive through the constructor,
@@ -15,19 +13,19 @@ import java.util.Optional;
  */
 public class InventoryServiceImpl implements InventoryService {
 
-    private final ProductRepository products;
+    private final Repository<Product> products;
     private final IdGenerator productIds;
     private final Repository<Category> categories;
 
     private final IdGenerator categoryIds;
     private final Repository<UnitOfMeasurement> measurements;
     private final IdGenerator measurementIds;
-    private final DeliveryOrderRepository deliveryOrders;
+    private final Repository<DeliveryOrder> deliveryOrders;
     private final IdGenerator deliveryOrderIds;
     private final Repository<StockMovement> stockMovements;
     private final IdGenerator stockMovementIds;
 
-    public InventoryServiceImpl(ProductRepository products, Repository<Category> categories, Repository<UnitOfMeasurement> measurements, DeliveryOrderRepository deliveryOrders, Repository<StockMovement> stockMovements) {
+    public InventoryServiceImpl(Repository<Product> products, Repository<Category> categories, Repository<UnitOfMeasurement> measurements, Repository<DeliveryOrder> deliveryOrders, Repository<StockMovement> stockMovements) {
         this.products = Objects.requireNonNull(products, "products");
         this.productIds = new IdGenerator("P", products.findAll().size());
         this.categories = Objects.requireNonNull(categories, "categories");
@@ -43,6 +41,16 @@ public class InventoryServiceImpl implements InventoryService {
     @Override
     public List<Product> listProducts() {
         return products.findAll();
+    }
+
+    @Override
+    public List<StockMovement> viewStockMovementHistory() {
+        return stockMovements.findAll();
+    }
+
+    @Override
+    public List<DeliveryOrder> listDeliveryOrders() {
+        return deliveryOrders.findAll();
     }
 
     @Override
@@ -114,13 +122,14 @@ public class InventoryServiceImpl implements InventoryService {
             Optional<Category> currentCategory = categories.findById(id);
             if (currentCategory.isPresent()) {
                 Category updatedCategory = new Category(id, name);
+                categories.save(updatedCategory);
                 // Update categories of existing products
                 List<Product> productsToUpdate = products.findAll().stream().filter(prod -> currentCategory.get().name().equals(prod.category())).toList();
                 for (Product product : productsToUpdate) {
                     ProductUpdate updatedCategoryProduct = new ProductUpdate(Optional.empty(), Optional.empty(), Optional.of(name), Optional.empty(), Optional.empty(), Optional.empty());
                     updateProduct(product.id(), updatedCategoryProduct);
                 }
-                return categories.save(updatedCategory);
+                return updatedCategory;
             } else {
                 throw new IllegalArgumentException("Category does not exist");
             }
@@ -147,15 +156,16 @@ public class InventoryServiceImpl implements InventoryService {
             Optional<UnitOfMeasurement> currentMeasurement = measurements.findById(id);
             if (currentMeasurement.isPresent()) {
                 UnitOfMeasurement updatedMeasurement = new UnitOfMeasurement(id, name);
+                measurements.save(updatedMeasurement);
                 // Update measurements of existing products
                 List<Product> productsToUpdate = products.findAll().stream().filter(prod -> currentMeasurement.get().name().equals(prod.uom())).toList();
                 for (Product product : productsToUpdate) {
-                    ProductUpdate updatedCategoryProduct = new ProductUpdate(Optional.empty(), Optional.empty(), Optional.of(name), Optional.empty(), Optional.empty(), Optional.empty());
-                    updateProduct(product.id(), updatedCategoryProduct);
+                    ProductUpdate updatedMeasurementProduct = new ProductUpdate(Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(name), Optional.empty(), Optional.empty());
+                    updateProduct(product.id(), updatedMeasurementProduct);
                 }
-                return measurements.save(updatedMeasurement);
+                return updatedMeasurement;
             } else {
-                throw new IllegalArgumentException("Category does not exist");
+                throw new IllegalArgumentException("Unit of measurement does not exist");
             }
         }
     }
@@ -168,6 +178,16 @@ public class InventoryServiceImpl implements InventoryService {
     @Override
     public List<Product> lowStockProducts() {
         return products.findAll().stream().filter(Product::isLowStock).toList();
+    }
+
+    @Override
+    public Product adjustStock(String productId, int countedQty, String reason) {
+        requirePositive(countedQty);
+        Product currentProduct = product(productId);
+        reason = "Stock-take: " + reason;
+        StockMovement stockMovementRecord = new StockMovement(stockMovementIds.next(), productId, currentProduct.name(), countedQty - currentProduct.qtyOnHand(), "N/A", reason);
+        stockMovements.save(stockMovementRecord);
+        return products.save(currentProduct.withQtyOnHand(countedQty));
     }
 
     @Override
@@ -195,8 +215,9 @@ public class InventoryServiceImpl implements InventoryService {
     public synchronized Product receiveStock(String productId, int qty, String sourceDocumentId) {
         requirePositive(qty);
         Product product = product(productId);
-        // TODO (owner): record a stock movement (product, +qty, sourceDocumentId) for movement history
-
+        String reason = "Received " + qty + " of stock";
+        StockMovement stockMovementRecord = new StockMovement(stockMovementIds.next(), productId, product.name(), qty, sourceDocumentId, reason);
+        stockMovements.save(stockMovementRecord);
         return products.save(product.withQtyOnHand(product.qtyOnHand() + qty));
     }
 
@@ -225,6 +246,47 @@ public class InventoryServiceImpl implements InventoryService {
     @Override
     public Optional<DeliveryOrder> findDeliveryOrder(String deliveryOrderId) {
         return deliveryOrders.findById(deliveryOrderId);
+    }
+
+    @Override
+    public synchronized List<DeliveryOrder> processBackOrders(String productId) {
+        Product productToProcess = product(productId);
+        int availableStock = productToProcess.available();
+        if (availableStock <= 0) {
+            return List.of();
+        }
+        List<DeliveryOrder> waitingOrders = listDeliveryOrders().stream()
+                .filter(order -> order.status() == DeliveryStatus.WAITING)
+                .filter(order -> order.lines().stream().anyMatch(line -> line.productId().equals(productId) && line.backOrderQty() > 0))
+                .sorted(Comparator.comparing(DeliveryOrder::id)).toList(); //FIFO policy
+        List<DeliveryOrder> updatedOrders = new ArrayList<>();
+
+        for (DeliveryOrder order : waitingOrders) {
+            if (availableStock <= 0) {
+                break;
+            }
+            List<DeliveryLine> updatedLines = new ArrayList<>();
+            boolean orderModified = false;
+
+            for (DeliveryLine line : order.lines()) {
+                if (line.productId().equals(productId) && line.backOrderQty() > 0 && availableStock > 0) {
+                    int stockToReserve = Math.min(availableStock, line.backOrderQty());
+                    reserveStock(productId, stockToReserve);
+                    availableStock -= stockToReserve;
+                    updatedLines.add(new DeliveryLine(line.productId(), line.qtyOrdered(), line.qtyReserved() + stockToReserve));
+                    orderModified = true;
+                } else {
+                    updatedLines.add(line);
+                }
+            }
+
+            if (orderModified) {
+                boolean linesComplete = updatedLines.stream().allMatch(line -> line.backOrderQty() == 0); //all line orders complete
+                DeliveryOrder updatedOrder = new DeliveryOrder(order.id(), order.sourceDocumentId(), order.customerId(), linesComplete ? DeliveryStatus.READY : DeliveryStatus.WAITING, updatedLines);
+                updatedOrders.add(deliveryOrders.save(updatedOrder));
+            }
+        }
+        return updatedOrders;
     }
 
     private Product product(String productId) {

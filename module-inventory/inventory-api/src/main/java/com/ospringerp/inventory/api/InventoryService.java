@@ -25,6 +25,12 @@ public interface InventoryService {
     /** UC: list all products, ordered by id. */
     List<Product> listProducts();
 
+    /** UC: view stock movement history, ordered by id. */
+    List<StockMovement> viewStockMovementHistory();
+
+    /** UC: view delivery orders. */
+    List<DeliveryOrder> listDeliveryOrders();
+
     /** UC: add a product. */
     Product addProduct(String sku, String name, String category, String uom, int qtyOnHand, int qtyReserved, int minQty, int maxQty);
 
@@ -48,6 +54,9 @@ public interface InventoryService {
 
     /** UC + Contract (Procurement: draft POs for low-stock items): available quantity below minimum. */
     List<Product> lowStockProducts();
+
+    /** UC: adjust stock for a product with a reason. */
+    Product adjustStock(String productId, int countedQty, String reason);
 
     /**
      * UC: reserve stock so it cannot be promised twice.
@@ -97,4 +106,6 @@ public interface InventoryService {
 
     /** Contract (Sales): finds a delivery order by its id, e.g. "DO-001". */
     Optional<DeliveryOrder> findDeliveryOrder(String deliveryOrderId);
+
+    List<DeliveryOrder> processBackOrders(String productId);
 }
