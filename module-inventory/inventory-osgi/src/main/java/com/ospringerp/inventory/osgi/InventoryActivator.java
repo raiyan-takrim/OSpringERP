@@ -2,6 +2,7 @@ package com.ospringerp.inventory.osgi;
 
 import com.ospringerp.inventory.api.Category;
 import com.ospringerp.inventory.api.InventoryService;
+import com.ospringerp.inventory.api.Product;
 import com.ospringerp.inventory.api.UnitOfMeasurement;
 import com.ospringerp.inventory.core.repository.*;
 import com.ospringerp.inventory.core.seed.InventorySeedData;
@@ -24,7 +25,7 @@ public class InventoryActivator implements BundleActivator {
 
     @Override
     public void start(BundleContext context) {
-        ProductRepository productRepository = new InMemoryProductRepository();
+        Repository<Product> productRepository = new InMemoryProductRepository();
         Repository<Category> categoryRepository = new InMemoryCategoryRepository();
         Repository<UnitOfMeasurement> measurementRepository = new InMemoryMeasurementRepository();
         InventorySeedData.load(productRepository, categoryRepository, measurementRepository);

@@ -1,9 +1,6 @@
 package com.ospringerp.inventory.spring;
 
-import com.ospringerp.inventory.api.Category;
-import com.ospringerp.inventory.api.InventoryService;
-import com.ospringerp.inventory.api.StockMovement;
-import com.ospringerp.inventory.api.UnitOfMeasurement;
+import com.ospringerp.inventory.api.*;
 import com.ospringerp.inventory.core.repository.*;
 import com.ospringerp.inventory.core.seed.InventorySeedData;
 import com.ospringerp.inventory.core.service.InventoryServiceImpl;
@@ -18,7 +15,7 @@ import org.springframework.context.annotation.Configuration;
 public class InventoryConfig {
 
     @Bean
-    public ProductRepository inventoryProductRepository() {
+    public Repository<Product> inventoryProductRepository() {
         return new InMemoryProductRepository();
     }
 
@@ -33,7 +30,7 @@ public class InventoryConfig {
     }
 
     @Bean
-    public DeliveryOrderRepository inventoryDeliveryOrderRepository() {
+    public Repository<DeliveryOrder> inventoryDeliveryOrderRepository() {
         return new InMemoryDeliveryOrderRepository();
     }
 
@@ -44,10 +41,10 @@ public class InventoryConfig {
 
     /** Exposed by its API type, so other modules (Sales, Procurement) can inject it. */
     @Bean
-    public InventoryService inventoryService(ProductRepository inventoryProductRepository,
+    public InventoryService inventoryService(Repository<Product> inventoryProductRepository,
                                              Repository<Category> inventoryCategoryRepository,
                                              Repository<UnitOfMeasurement> inventoryMeasurementRepository,
-                                             DeliveryOrderRepository inventoryDeliveryOrderRepository,
+                                             Repository<DeliveryOrder> inventoryDeliveryOrderRepository,
                                              Repository<StockMovement> inventoryStockMovementRepository) {
         InventorySeedData.load(inventoryProductRepository, inventoryCategoryRepository, inventoryMeasurementRepository);
         return new InventoryServiceImpl(inventoryProductRepository, inventoryCategoryRepository, inventoryMeasurementRepository, inventoryDeliveryOrderRepository, inventoryStockMovementRepository);
