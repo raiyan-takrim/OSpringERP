@@ -40,7 +40,7 @@ public final class InventorySeedData {
     }
 
     /** Saves every seed product, category and unit into the given repository. */
-    public static void load(ProductRepository productRepository, Repository<Category> categoryRepository, Repository<UnitOfMeasurement> measurementRepository) {
+    public static void load(Repository<Product> productRepository, Repository<Category> categoryRepository, Repository<UnitOfMeasurement> measurementRepository) {
         products().forEach(productRepository::save);
         categories().forEach(categoryRepository::save);
         measurements().forEach(measurementRepository::save);
