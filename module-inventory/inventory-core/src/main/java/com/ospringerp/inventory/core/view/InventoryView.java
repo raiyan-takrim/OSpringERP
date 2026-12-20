@@ -1,7 +1,8 @@
 package com.ospringerp.inventory.core.view;
 
 import com.ospringerp.common.ConsoleTable;
-import com.ospringerp.inventory.api.Product;
+import com.ospringerp.inventory.api.*;
+
 import java.util.List;
 
 /**
@@ -21,6 +22,46 @@ public final class InventoryView {
                     p.qtyOnHand(), p.qtyReserved(), p.available(), p.minQty(), p.maxQty());
         }
         return "Products\n" + table.render();
+    }
+
+    public static String categories(List<Category> categories) {
+        ConsoleTable table = new ConsoleTable(
+                "ID", "Name"
+        );
+        for (Category c : categories) {
+            table.addRow(c.id(), c.name());
+        }
+        return "Category\n" + table.render();
+    }
+
+    public static String unitsOfMeasurement(List<UnitOfMeasurement> unitsOfMeasurement) {
+        ConsoleTable table = new ConsoleTable(
+                "ID", "Name"
+        );
+        for (UnitOfMeasurement u : unitsOfMeasurement) {
+            table.addRow(u.id(), u.name());
+        }
+        return "Units of Measurement\n" + table.render();
+    }
+
+    public static String stockMovements(List<StockMovement> stockMovements) {
+        ConsoleTable table = new ConsoleTable(
+                "ID", "Product ID", "Product Name", "Moved Quantity", "Source Document ID", "Reason"
+        );
+        for (StockMovement stm : stockMovements) {
+            table.addRow(stm.id(), stm.productId(), stm.productName(), stm.movedQty(), stm.sourceDocumentId(), stm.reason());
+        }
+        return "Stock Movement History\n" + table.render();
+    }
+
+    public static String deliveryOrders(List<DeliveryOrder> deliveryOrders) {
+        ConsoleTable table = new ConsoleTable(
+                "ID", "Source Document ID", "Customer ID", "Status"
+        );
+        for (DeliveryOrder d : deliveryOrders) {
+            table.addRow(d.id(), d.sourceDocumentId(), d.customerId(), d.status());
+        }
+        return "Deliver Orders Overview\n" + table.render();
     }
 
     public static String lowStock(List<Product> lowStock) {
