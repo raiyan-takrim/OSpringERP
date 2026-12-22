@@ -62,7 +62,7 @@ public interface InventoryService {
     List<Product> lowStockProducts();
 
     /** UC: adjust stock for a product with a reason. */
-    Product adjustStock(String productId, int countedQty, String reason);
+    StockMovement adjustStock(String productId, int countedQty, String reason);
 
     /**
      * UC: reserve stock so it cannot be promised twice.

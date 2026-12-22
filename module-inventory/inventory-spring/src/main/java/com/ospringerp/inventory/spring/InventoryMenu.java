@@ -3,7 +3,6 @@ package com.ospringerp.inventory.spring;
 import com.ospringerp.common.console.ConsoleInput;
 import com.ospringerp.common.console.ModuleMenu;
 import com.ospringerp.inventory.api.InventoryService;
-import com.ospringerp.inventory.api.Product;
 import com.ospringerp.inventory.api.ProductUpdate;
 import com.ospringerp.inventory.core.view.InventoryView;
 import java.io.PrintStream;
@@ -40,7 +39,8 @@ public class InventoryMenu implements ModuleMenu {
             out.println("4. View stock movement history");
             out.println("5. View Delivery Orders");
             out.println("6. Low-stock alerts");
-            out.println("7. Reserve stock");
+            out.println("7. Adjust stock");
+            out.println("8. Reserve stock");
             out.println("0. Back");
             Integer choice = in.readInt("Choose: ");
             if (choice == null || choice == 0) {
@@ -53,7 +53,8 @@ public class InventoryMenu implements ModuleMenu {
                 case 4 -> out.print(InventoryView.stockMovements(inventoryService.viewStockMovementHistory()));
                 case 5 -> out.print(InventoryView.deliveryOrders(inventoryService.listDeliveryOrders()));
                 case 6 -> out.print(InventoryView.lowStock(inventoryService.lowStockProducts()));
-                case 7 -> reserve(in, out);
+                case 7 -> adjustStock(in, out);
+                case 8 -> reserve(in, out);
                 default -> out.println("Unknown option.");
             }
         }
@@ -273,6 +274,20 @@ public class InventoryMenu implements ModuleMenu {
                     out.println("Invalid command, Y/N only.");
                 }
             }
+        } catch (RuntimeException e) {
+            out.print(InventoryView.error(e.getMessage()));
+        }
+    }
+
+    private void adjustStock(ConsoleInput in, PrintStream out) {
+        String productId = in.readRequired("Product id to adjust (e.g. P-001): ");
+        Integer qty = productId == null ? null : in.readInt("New stock quantity: ");
+        if (qty == null || qty < 0) {
+            return;
+        }
+        String reason = in.readRequired("Reason for adjustment: ");
+        try {
+            out.print(InventoryView.stockAdjusted(inventoryService.adjustStock(productId, qty, reason), qty));
         } catch (RuntimeException e) {
             out.print(InventoryView.error(e.getMessage()));
         }

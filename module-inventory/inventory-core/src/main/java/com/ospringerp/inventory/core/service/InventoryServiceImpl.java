@@ -191,13 +191,14 @@ public class InventoryServiceImpl implements InventoryService {
     }
 
     @Override
-    public Product adjustStock(String productId, int countedQty, String reason) {
+    public StockMovement adjustStock(String productId, int countedQty, String reason) {
         requirePositive(countedQty);
         Product currentProduct = product(productId);
         reason = "Stock-take: " + reason;
         StockMovement stockMovementRecord = new StockMovement(stockMovementIds.next(), productId, currentProduct.name(), countedQty - currentProduct.qtyOnHand(), "N/A", reason);
-        stockMovements.save(stockMovementRecord);
-        return products.save(currentProduct.withQtyOnHand(countedQty));
+        products.save(currentProduct.withQtyOnHand(countedQty));
+        processBackOrders(productId);
+        return stockMovements.save(stockMovementRecord);
     }
 
     @Override
@@ -228,7 +229,9 @@ public class InventoryServiceImpl implements InventoryService {
         String reason = "Received " + qty + " of stock";
         StockMovement stockMovementRecord = new StockMovement(stockMovementIds.next(), productId, product.name(), qty, sourceDocumentId, reason);
         stockMovements.save(stockMovementRecord);
-        return products.save(product.withQtyOnHand(product.qtyOnHand() + qty));
+        products.save(product.withQtyOnHand(product.qtyOnHand() + qty));
+        processBackOrders(productId);
+        return product(productId);
     }
 
     @Override

@@ -75,6 +75,10 @@ public final class InventoryView {
         return "Low-stock alerts (" + lowStock.size() + ")\n" + table.render();
     }
 
+    public static String stockAdjusted(StockMovement stockMovement, int qty) {
+        return String.format("Stock quantity of %s has been adjusted to %d with reason: %s", stockMovement.productId(), qty, stockMovement.reason());
+    }
+
     public static String reserved(Product product, int qty) {
         return String.format("Reserved %d %s of %s (%s). Available now: %d%n",
                 qty, product.uom(), product.id(), product.name(), product.available());
