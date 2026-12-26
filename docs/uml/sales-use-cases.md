@@ -201,9 +201,9 @@ OSGi entry points: only `sales:list` and `sales:check` so far; the other Gogo co
 | **Use case name** | Process sales return with stock reversal |
 | **Module / Owner** | Sales Order Management / Abdul Rauf Hazim |
 | **Primary actor** | Salesperson |
-| **Secondary actors** | Inventory module (`receiveStock`) |
-| **Description** | Records customer-returned goods against a delivered or invoiced sales order, reverses stock back into Inventory on-hand quantity, and calculates the proportional refund amount. |
-| **Pre-conditions** | Order exists with status `DELIVERED` or `INVOICED`; product belongs to the order; return qty <= remaining returnable quantity. |
+| **Secondary actors** | Inventory module (`findDeliveryOrder`, `receiveStock`) |
+| **Description** | Records customer-returned goods against a delivered sales order, reverses stock back into Inventory on-hand quantity, and calculates the proportional refund amount. |
+| **Pre-conditions** | Order exists with status `DELIVERED` or `INVOICED`; if the order has a linked delivery order (`deliveryOrderId`), its status in Inventory must be `DELIVERED` (seeded historical orders `SO-003` / `SO-004` with no delivery order count as already delivered); product belongs to the order; return qty <= remaining returnable quantity. |
 | **Post-conditions (success)** | Inventory on-hand increased via `receiveStock(productId, qty, orderId)`; `SalesReturn` (`RET-nnn`) recorded with refund amount. |
 | **Post-conditions (failure)** | Inventory unchanged; no return recorded; error message shown. |
 | **Trigger** | Options 17–18 (process return, list returns). |
@@ -211,16 +211,16 @@ OSGi entry points: only `sales:list` and `sales:check` so far; the other Gogo co
 **Main flow**
 
 1. Salesperson enters the order id, product id, returned quantity, and return reason.
-2. System verifies the order is `DELIVERED` or `INVOICED` and the product is on the order.
-3. System calculates `remainingReturnable = orderedQty - alreadyReturnedQty` and validates `0 < qty <= remainingReturnable`.
+2. System verifies the order is `DELIVERED` or `INVOICED`, and — if a delivery order is linked — verifies via `InventoryService.findDeliveryOrder` that its status is `DELIVERED`.
+3. System checks the product is on the order, calculates `remainingReturnable = orderedQty - alreadyReturnedQty`, and validates `0 < qty <= remainingReturnable`.
 4. System calls `InventoryService.receiveStock(productId, qty, orderId)` to reverse stock back into Inventory.
 5. System calculates the refund amount (`unitPrice * qty` minus any order discount share), saves `RET-nnn`, and displays the confirmation.
 
 **Alternative / exception flows**
 
 - 2a. Order is `QUOTATION`, `CONFIRMED`, or `CANCELLED`: `IllegalStateException` (unshipped orders should be cancelled instead).
-- 2b. Product not on order or blank reason: `IllegalArgumentException`.
-- 3a. `qty <= 0` or `qty > remainingReturnable`: `IllegalArgumentException`.
+- 2b. Linked delivery order is not `DELIVERED` (e.g. `READY` or `WAITING`): `IllegalStateException` ("goods must be DELIVERED first"); Inventory stock is untouched.
+- 3a. Product not on order, blank reason, `qty <= 0`, or `qty > remainingReturnable`: `IllegalArgumentException`.
 - 4a. Inventory rejects the stock receipt: nothing is saved.
 
 **Business rules:** Cumulative partial returns across multiple calls cannot exceed the original ordered quantity; refunds reflect any order-level discount.

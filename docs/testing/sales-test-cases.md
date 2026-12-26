@@ -6,7 +6,7 @@ Owner: Abdul Rauf Hazim. Copied from `test-case-template.md`.
   errors were also run through the Spring menu.
 - **OSGi result:** only `sales:list` and `sales:check` exist so far; the other Gogo commands are a later stage.
   "-" = not run yet.
-- **Screenshots:** save in `docs/report/screenshots/` as `sal-<nn>-spring.png`. "n/a" = only testable in a unit test.
+- **Screenshots:** in `docs/report/screenshots/` as `sal-<nn>-spring.png`. "n/a" = only testable in a unit test.
 - **Spring menu path:** main menu `1` (Sales Order Management), then the option number shown in Steps.
 - **Seed data:** Customers `C-001` (limit RM 10,000), `C-002` (limit RM 20,000), `C-003` (limit RM 50,000);
   Orders `SO-001` (QUOTATION, RM 3,700), `SO-002` (CONFIRMED, RM 2,520), `SO-003` (INVOICED, RM 5,840),
@@ -72,6 +72,7 @@ Run the unit tests only:
 | TC-SAL-24 | Process sales return & restock Inventory | SO-003 INVOICED (10 x P-004 @ RM 399) | Option 17: `SO-003`, `P-004`, `2`, `Scratched armrests`; then 18: blank | `RET-001` recorded, refund RM 798.00; Inventory `P-004` on-hand increases 25 -> 27 | Pass | - | `processReturnSuccess` | sal-24-spring.png |
 | TC-SAL-25 | Discounted order return refund | Invoiced SO-006 (15% discount) | (unit test only) Return 2 x `P-004` | Refund RM 714.00 (2 x RM 420 minus 15%) | Pass | - | `processReturnAppliesDiscount` | n/a |
 | TC-SAL-26 | Return invalid / over-return | SO-004 has 1 x P-005 | Return on `SO-001` / `SO-002`, qty 0, blank reason, unpurchased product, or returning 2nd unit on `SO-004` | Error shown; Inventory untouched | Pass | - | `processReturnInvalid` | - |
+| TC-SAL-30 | Return refused when delivery order not DELIVERED | Confirm `SO-001` (`DO-001` READY), invoice `SO-001` | Option 11: `SO-001`; Option 12: `SO-001`; Option 17: `SO-001`, `P-005`, `2`, `Not shipped` | "ERROR: SO-001 cannot be returned because delivery order DO-001 is READY (goods must be DELIVERED first)"; `P-005` on-hand stays 5 | Pass | - | `processReturnRejectedWhenDeliveryNotDelivered` | sal-30-spring.png |
 
 ### Shared input parsing & view rendering
 

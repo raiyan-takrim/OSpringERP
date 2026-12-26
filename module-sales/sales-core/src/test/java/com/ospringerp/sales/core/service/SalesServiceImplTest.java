@@ -467,6 +467,10 @@ class SalesServiceImplTest {
                         Money.of("3570.00"), Money.ZERO));
         service.invoiceOrder("SO-006");
 
+        // Inventory ships DO-001 so the goods are DELIVERED before the customer returns 2 units
+        when(inventoryService.findDeliveryOrder("DO-001")).thenReturn(Optional.of(
+                new DeliveryOrder("DO-001", "SO-006", "C-002", DeliveryStatus.DELIVERED,
+                        List.of(new DeliveryLine("P-004", 10, 10)))));
         when(inventoryService.receiveStock("P-004", 2, "SO-006")).thenReturn(CHAIR);
         SalesReturn ret = service.processReturn("SO-006", "P-004", 2, "Wrong colour");
         assertEquals(Money.of("714.00"), ret.refundAmount()); // 2 x 420 = 840 - 15% (126) = 714
@@ -490,5 +494,41 @@ class SalesServiceImplTest {
         service.processReturn("SO-004", "P-005", 1, "Defective tabletop");
         assertThrows(IllegalArgumentException.class,
                 () -> service.processReturn("SO-004", "P-005", 1, "Duplicate return"));
+    }
+
+    @Test
+    @DisplayName("TC-SAL-30 processReturn refuses returns when linked delivery order is not yet DELIVERED")
+    void processReturnRejectedWhenDeliveryNotDelivered() {
+        // Confirm SO-001 (creates DO-001 in READY) and invoice it -> INVOICED, but nothing shipped yet
+        when(invoicingService.outstandingAmount("C-001")).thenReturn(Money.ZERO);
+        DeliveryOrder readyDelivery = new DeliveryOrder("DO-001", "SO-001", "C-001", DeliveryStatus.READY,
+                List.of(new DeliveryLine("P-005", 2, 2)));
+        when(inventoryService.createDeliveryOrder(eq("SO-001"), eq("C-001"), anyList())).thenReturn(readyDelivery);
+        service.confirmOrder("SO-001");
+
+        when(invoicingService.findInvoiceBySource("SO-001")).thenReturn(Optional.empty());
+        when(invoicingService.createCustomerInvoice(eq("SO-001"), eq("C-001"), anyString(), eq(Money.of("3700.00"))))
+                .thenReturn(new Invoice("INV-003", InvoiceType.CUSTOMER_INVOICE, "SO-001", "C-001",
+                        "Kedai Perabot Jaya", TODAY, TODAY.plusDays(30), InvoiceStatus.DRAFT,
+                        Money.of("3700.00"), Money.ZERO));
+        service.invoiceOrder("SO-001");
+
+        // READY, WAITING, PARTIALLY_DELIVERED, CANCELLED, or missing DO must all refuse the return
+        when(inventoryService.findDeliveryOrder("DO-001")).thenReturn(Optional.of(readyDelivery));
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> service.processReturn("SO-001", "P-005", 2, "Never shipped"));
+        assertTrue(ex.getMessage().contains("READY"));
+
+        when(inventoryService.findDeliveryOrder("DO-001")).thenReturn(Optional.of(
+                new DeliveryOrder("DO-001", "SO-001", "C-001", DeliveryStatus.WAITING,
+                        List.of(new DeliveryLine("P-005", 2, 1)))));
+        assertThrows(IllegalStateException.class,
+                () -> service.processReturn("SO-001", "P-005", 1, "Back-ordered"));
+
+        when(inventoryService.findDeliveryOrder("DO-001")).thenReturn(Optional.empty());
+        assertThrows(IllegalStateException.class,
+                () -> service.processReturn("SO-001", "P-005", 1, "Missing DO"));
+
+        verify(inventoryService, never()).receiveStock(anyString(), anyInt(), anyString());
     }
 }
