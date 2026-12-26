@@ -26,4 +26,11 @@ public class InMemorySalesOrderRepository implements SalesOrderRepository {
         orders.put(order.id(), order);
         return order;
     }
+
+    @Override
+    public void deleteById(String id) {
+        if (id != null) {
+            orders.remove(id);
+        }
+    }
 }
