@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentSkipListMap;
 
 /** Thread-safe in-memory store, ordered by delivery order id. */
-public class InMemoryDeliveryOrderRepository implements DeliveryOrderRepository {
+public class InMemoryDeliveryOrderRepository implements Repository<DeliveryOrder> {
 
     private final Map<String, DeliveryOrder> deliveryOrders = new ConcurrentSkipListMap<>();
 

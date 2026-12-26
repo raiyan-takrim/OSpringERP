@@ -1,7 +1,11 @@
 package com.ospringerp.inventory.core.seed;
 
+import com.ospringerp.inventory.api.Category;
 import com.ospringerp.inventory.api.Product;
+import com.ospringerp.inventory.api.UnitOfMeasurement;
 import com.ospringerp.inventory.core.repository.ProductRepository;
+import com.ospringerp.inventory.core.repository.Repository;
+
 import java.util.List;
 
 /** Demo data for a small furniture manufacturer, loaded at start-up by both runtimes. */
@@ -20,8 +24,25 @@ public final class InventorySeedData {
                 new Product("P-005", "FG-TBL-DIN",  "Dining Table 6-Seat",  "Finished Good", "pcs",    5,  2,  4,  20));
     }
 
-    /** Saves every seed product into the given repository. */
-    public static void load(ProductRepository repository) {
-        products().forEach(repository::save);
+    public static List<Category> categories() {
+        return List.of(
+                new Category("CAT-001", "Raw Material"),
+                new Category("CAT-002", "Consumable"),
+                new Category("CAT-003", "Finished Good")
+        );
+    }
+
+    public static List<UnitOfMeasurement> measurements() {
+        return List.of(
+                new UnitOfMeasurement("MEA-001", "pcs"),
+                new UnitOfMeasurement("MEA-002", "box")
+        );
+    }
+
+    /** Saves every seed product, category and unit into the given repository. */
+    public static void load(Repository<Product> productRepository, Repository<Category> categoryRepository, Repository<UnitOfMeasurement> measurementRepository) {
+        products().forEach(productRepository::save);
+        categories().forEach(categoryRepository::save);
+        measurements().forEach(measurementRepository::save);
     }
 }

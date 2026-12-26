@@ -1,32 +1,65 @@
 # Test cases
 
-One table per module. Every use case needs at least one positive and one negative case.
-Run each case in **both** runtimes and record both results. Test-case IDs match the JUnit
-`@DisplayName` where a unit test exists (e.g. `TC-INV-03`).
+## Module: Inventory & Warehouse Management
 
-## Module: Inventory & Warehouse Management (example rows)
+Each case has a matching `@DisplayName` ID in `InventoryServiceImplTest`. The Spring and OSGi
+result columns are marked **Not run** until the scenario has been executed in those runtimes. The
+current OSGi command bundle exposes only product listing, low-stock listing, and stock reservation;
+other service scenarios need runtime entry points before they can be exercised interactively there.
 
-| TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
-|---|---|---|---|---|---|---|---|---|
-| TC-INV-01 | List products | Seed data loaded | Spring: Inventory > 1 / OSGi: `inventory:products` | 5 products P-001..P-005 | Pass | Pass | `InventoryServiceImplTest.listProducts` | inv-01-spring.png, inv-01-osgi.png |
-| TC-INV-03 | Reserve stock | P-001 available 110 | Reserve P-001, qty 5 / `inventory:reserve P-001 5` | "Available now: 105" | | | `reserveStock` | |
-| TC-INV-04 | Reserve stock (insufficient) | P-005 available 3 | Reserve P-005, qty 4 | Error "Insufficient stock", stock unchanged | | | `reserveInsufficient` | |
-| TC-INV-05 | Reserve stock (invalid qty) | - | Reserve P-001, qty 0 | Error "Quantity must be greater than 0" | | | `reserveRejectsNonPositive` | |
+| TC ID     | Use case                                                  | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
+|-----------|-----------------------------------------------------------|---|---|---|---|---|---|---|
+| TC-INV-01 | List products                                             | Seed data loaded | List products | Five products, ordered P-001 through P-005 | Pass | Pass | `listProducts` | — |
+| TC-INV-02 | List categories                                           | Seed data loaded | List categories | Three categories, ordered by ID | Pass | Not run | `listCategories` | — |
+| TC-INV-03 | List units of measurement                                 | Seed data loaded | List units of measurement | Two units, ordered by ID | Pass | Not run | `listUoMs` | — |
+| TC-INV-04 | Identify low-stock products                               | Seed data loaded | List low-stock products | Only P-002 and P-005 are listed; each is below its minimum | Pass | Not run | `lowStock` | — |
+| TC-INV-05 | Reserve available stock                                   | P-001 has 110 available | Reserve P-001, quantity 5 | Reserved quantity becomes 15; available becomes 105 | Pass | Not run | `reserveStock` | — |
+| TC-INV-06 | Reject a reservation exceeding available stock            | P-005 has 3 available | Reserve P-005, quantity 4 | Insufficient-stock error; stock remains unchanged | Pass | Not run | `reserveInsufficient` | — |
+| TC-INV-07 | Reject a non-positive reservation                         | P-001 exists | Reserve P-001, quantity 0 and -1 | Quantity validation error; stock remains unchanged | Pass | Not run | `reserveRejectsNonPositive` | — |
+| TC-INV-08 | Reject reservation for an unknown product                 | P-999 does not exist | Reserve P-999, quantity 1 | Product-not-found error; no product is created | Pass | Not run | `reserveUnknownProduct` | — |
+| TC-INV-09 | Release a reservation                                     | P-001 has 10 reserved | Release 4; then attempt to release 7 and 0 | Reserved quantity becomes 6; invalid releases are rejected | Pass | Not run | `releaseReservation` | — |
+| TC-INV-10 | Create a fully-reserved delivery order                    | P-004 has at least 6 available | Create SO-002 delivery for C-002 with 6 P-004 | DO-001 is READY; 6 additional units are reserved and order is findable | Pass | Not run | `deliveryOrderReady` | — |
+| TC-INV-11 | Create a delivery order with a back-order                 | P-005 has 3 available | Create SO-001 delivery for C-001 with 5 P-005 | Order is WAITING; 3 units reserved and 2 back-ordered | Pass | Not run | `deliveryOrderBackOrder` | — |
+| TC-INV-12 | Reject delivery order containing an unknown product       | P-001 exists; P-999 does not | Create an order with P-001 and P-999 lines | Product-not-found error; no order is created and P-001 reservation is unchanged | Pass | Not run | `deliveryOrderUnknownProduct` | — |
+| TC-INV-13 | Fill back-orders after receiving stock                    | P-005 has an outstanding back-order | Receive 10 P-005 from PO-001 | Waiting order is processed and becomes READY when fully reserved | Pass | Not run | `processBackOrders` | — |
+| TC-INV-14 | Adjust stock after a stock-take                           | P-001 exists | Set counted quantity to 150 with a reason | P-001 on-hand quantity becomes 150 and an adjustment is logged | Pass | Not run | `adjustStock` | — |
+| TC-INV-15 | Fill back-orders after stock adjustment                   | P-005 has an outstanding back-order | Adjust P-005 on-hand quantity to 20 with a reason | Waiting order is processed and becomes READY when fully reserved | Pass | Not run | `processBackOrdersAfterAdjustment` | — |
+| TC-INV-16 | Add a product                                             | Category Raw Material and unit pcs exist | Add Birch Plank with on-hand 12, reserved 2, minimum 4, maximum 30 | Product is created as P-006 with the supplied values | Pass | Not run | `addProduct` | — |
+| TC-INV-17 | Reject a product with an unknown category or unit         | Seed data loaded | Add product with unknown category; repeat with unknown unit | Each request is rejected and product count remains five | Pass | Not run | `addProductWithUnknownReferences` | — |
+| TC-INV-18 | Update product details                                    | P-001 exists | Change SKU, name, category, unit, minimum, and maximum | Requested fields change; on-hand and reserved quantities remain unchanged | Pass | Not run | `updateProduct` | — |
+| TC-INV-19 | Reject product update with an unknown product or category | P-001 exists; P-999 does not | Update P-999; then set P-001 category to an unknown value | Both requests are rejected; P-001 remains unchanged | Pass | Not run | `updateProductRejectsUnknownReferences` | — |
+| TC-INV-20 | Add a category                                            | Seed categories loaded | Add category Packaging | New category CAT-004 is listed | Pass | Not run | `addCategory` | — |
+| TC-INV-21 | Reject duplicate category                                 | Raw Material already exists | Add category Raw Material | Duplicate is rejected; category count remains three | Pass | Not run | `addDuplicateCategory` | — |
+| TC-INV-22 | Rename a category                                         | CAT-001 is used by P-001 and P-002 | Rename CAT-001 to Materials | Category and both products reference Materials | Pass | Not run | `updateCategory` | — |
+| TC-INV-23 | Reject duplicate or unknown category update               | Seed categories loaded | Rename CAT-001 to Consumable; then update CAT-999 | Both requests are rejected; existing product category is unchanged | Pass | Not run | `updateCategoryRejectsInvalidInput` | — |
+| TC-INV-24 | Add a unit of measurement                                 | Seed units loaded | Add unit pallet | New unit MEA-003 is listed | Pass | Not run | `addUoM` | — |
+| TC-INV-25 | Reject duplicate unit of measurement                      | Unit pcs already exists | Add unit pcs | Duplicate is rejected; unit count remains two | Pass | Not run | `addDuplicateUoM` | — |
+| TC-INV-26 | Rename a unit of measurement                              | MEA-001 is used by P-001 and P-002 | Rename MEA-001 to unit | Unit and both products reference unit | Pass | Not run | `updateUoM` | — |
+| TC-INV-27 | Reject duplicate or unknown unit update                   | Seed units loaded | Rename MEA-001 to box; then update MEA-999 | Both requests are rejected; existing product unit is unchanged | Pass | Not run | `updateUoMRejectsInvalidInput` | — |
+| TC-INV-28 | Record stock adjustment details                           | P-001 exists | Adjust P-001 to 150 with reason Cycle count | Movement records delta 30, source N/A, and prefixed reason; history contains it | Pass | Not run | `adjustStockRecordsMovement` | — |
+| TC-INV-29 | Reject invalid stock adjustment                           | P-001 exists; P-999 does not | Adjust P-001 to 0; then adjust P-999 | Invalid quantity and missing product are rejected; stock and history remain unchanged | Pass | Not run | `adjustStockRejectsInvalidInput` | — |
+| TC-INV-30 | Reject delivery order without lines                       | Seed data loaded | Create delivery order with empty and null line lists | Both requests are rejected; no order is created and stock is unchanged | Pass | Not run | `deliveryOrderRejectsMissingLines` | — |
+| TC-INV-31 | Reject back-order processing for an unknown product       | P-999 does not exist | Process P-999 back-orders | Product-not-found error; no orders are created | Pass | Not run | `processBackOrdersRejectsUnknownProduct` | — |
+| TC-INV-32 | List delivery orders                                      | Seed data loaded | Create one fully-reserved order, then list orders | Listed orders include the created order | Pass | Not run | `listDeliveryOrders` | — |
+| TC-INV-33 | Receive stock                                             | P-005 has 5 on hand and 2 reserved | Receive 10 for P-005 from PO-001 | On-hand becomes 15, available becomes 13, low-stock alert clears, and movement is recorded | Pass | Not run | `receiveStock` | — |
+| TC-INV-34 | Reject invalid stock receipt                              | P-005 exists; P-999 does not | Receive quantity 0 for P-005; then quantity 1 for P-999 | Both requests are rejected; on-hand quantity and movement history remain unchanged | Pass | Not run | `receiveStockRejectsInvalidInput` | — |
+| TC-INV-35 | List products when no products exist                      | Empty product repository | List products | Empty list is returned without error | Pass | Not run | `listProductsWhenEmpty` | — |
+| TC-INV-36 | List categories when none exist                           | Empty category repository | List categories | Empty list is returned without error | Pass | Not run | `listCategoriesWhenEmpty` | — |
+| TC-INV-37 | List units when none exist                                | Empty unit repository | List units of measurement | Empty list is returned without error | Pass | Not run | `listUoMsWhenEmpty` | — |
+| TC-INV-38 | List stock movements when none exist                      | Empty movement repository | View stock movement history | Empty list is returned without error | Pass | Not run | `listStockMovementsWhenEmpty` | — |
+| TC-INV-39 | List delivery orders when none exist                      | Empty delivery-order repository | List delivery orders | Empty list is returned without error | Pass | Not run | `listDeliveryOrdersWhenEmpty` | — |
+| TC-INV-40 | Find low stock when no products exist                     | Empty product repository | List low-stock products | Empty list is returned without error | Pass | Not run | `lowStockWhenEmpty` | — |
+| TC-INV-41 | Find an unknown delivery order                            | No delivery order has ID DO-999 | Look up DO-999 | Empty optional is returned | Pass | Not run | `findUnknownDeliveryOrder` | — |
+| TC-INV-42 | Test product helper methods                               | Product values are constructed directly | Check availability/low-stock; construct a product with reservation above stock or negative stock | Availability and low-stock values are correct; invalid product construction is rejected | Pass | Not run | `productHelpers` | — |
 
-## Module: <name>
-
-| TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
-|---|---|---|---|---|---|---|---|---|
-| | | | | | | | | |
-
----
 
 # User acceptance testing (UAT)
 
 Performed by a team member who is **not** the module owner, acting as the end user.
 
-| UAT ID | Scenario (business language) | Tester | Runtime | Steps | Expected | Actual | Pass/Fail | Date | Comments |
-|---|---|---|---|---|---|---|---|---|---|
-| UAT-01 | A salesperson checks whether 4 dining tables can be delivered | | Spring | Sales > 2, P-005, 4 | "CANNOT fulfil (short by 1)" | | | | |
-| UAT-02 | Same check after the Inventory bundle is stopped | | OSGi | `stop <inventory id>`, `sales:check P-005 4` | Command not found (Sales unavailable) | | | | |
-| | | | | | | | | | |
+| UAT ID     | Scenario (business language)                                                                                                | Tester | Runtime | Steps                                                                                                                                     | Expected                                                                                  | Actual | Pass/Fail | Date | Comments |
+|------------|-----------------------------------------------------------------------------------------------------------------------------|---|---------|-------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|---|---|---|---|
+| UAT-INV-01 | A staff checks whether 4 dining tables can be reserved                                                                      | | Spring  | Inventory > 8, P-005, 4                                                                                                                   | "ERROR: Insufficient stock for P-005: requested 4, available 3"                           | | | | |
+| UAT-INV-02 | A staff adjusts the stock of office chairs after a miscount to 27                                                           | | Spring  | Inventory > 7, P-004, 27, Miscount                                                                                                        | In Products > 4, stock movement history is created with reason as: "Stock-take: Miscount" | | | | |
+| UAT-INV-03 | A staff checks for products that are low in stock and in need of ordering                                                   | | Spring  | Inventory > 6                                                                                                                             | Two products, P-002 and P-005 are listed.                                                 | | | | |
+| UAT-INV-04 | The store wants to start selling food & drink items and a staff wants to add a new product, Green Tea Bags, into the system | | Spring  | Inventory > 2 > 2, Food & Drinks, Y > 0 > 3 > 2, sachet, Y  0 > 1 > 2, FND-GRN-TEA, Green Tea Bag, Food & Drinks, sachet, 100, 0, 25, 400 | In Products > 1 > 1, the new product, Green Tea Bag, is listed.                           | | | | |

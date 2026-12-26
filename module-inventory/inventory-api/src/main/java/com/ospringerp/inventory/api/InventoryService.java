@@ -25,11 +25,44 @@ public interface InventoryService {
     /** UC: list all products, ordered by id. */
     List<Product> listProducts();
 
+    /** UC: list all categories, ordered by id. */
+    List<Category> listCategories();
+
+    /** UC: list all units of measurement, ordered by id. */
+    List<UnitOfMeasurement> listUoMs();
+
+    /** UC: view stock movement history, ordered by id. */
+    List<StockMovement> viewStockMovementHistory();
+
+    /** UC: view delivery orders. */
+    List<DeliveryOrder> listDeliveryOrders();
+
+    /** UC: add a product. */
+    Product addProduct(String sku, String name, String category, String uom, int qtyOnHand, int qtyReserved, int minQty, int maxQty);
+
+    /** UC: update a product. */
+    Product updateProduct(String id, ProductUpdate updatePayload);
+
+    /** UC: add a category. */
+    Category addCategory(String name);
+
+    /** UC: update a category. */
+    Category updateCategory(String id, String name);
+
+    /** UC: add a unit of measurement. */
+    UnitOfMeasurement addUoM(String name);
+
+    /** UC: update a unit of measurement. */
+    UnitOfMeasurement updateUoM(String id, String name);
+
     /** Contract (Sales, Procurement): finds one product; empty if the id is unknown. */
     Optional<Product> findProduct(String productId);
 
     /** UC + Contract (Procurement: draft POs for low-stock items): available quantity below minimum. */
     List<Product> lowStockProducts();
+
+    /** UC: adjust stock for a product with a reason. */
+    StockMovement adjustStock(String productId, int countedQty, String reason);
 
     /**
      * UC: reserve stock so it cannot be promised twice.
@@ -79,4 +112,6 @@ public interface InventoryService {
 
     /** Contract (Sales): finds a delivery order by its id, e.g. "DO-001". */
     Optional<DeliveryOrder> findDeliveryOrder(String deliveryOrderId);
+
+    List<DeliveryOrder> processBackOrders(String productId);
 }
