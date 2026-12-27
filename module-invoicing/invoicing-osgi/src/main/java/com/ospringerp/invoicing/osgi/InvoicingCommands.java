@@ -14,7 +14,8 @@ public class InvoicingCommands {
     /** Command names registered by the activator. */
     static final String[] FUNCTIONS = {
             "list", "invoices", "bills", "view", "newinvoice", "newbill", "edit", "cancel",
-            "validate", "pay", "payments", "terms"};
+            "validate", "pay", "payments", "terms",
+            "overdue", "remind", "reminders", "aging"};
 
     private final InvoicingService service;
 
@@ -118,6 +119,31 @@ public class InvoicingCommands {
     /** {@code invoicing:terms INV-003 2} sets the terms and recalculates the due date. */
     public void terms(String id, String number) {
         show(() -> InvoicingView.termsSet(service.setPaymentTerm(id, InvoicingInput.paymentTerm(number))));
+    }
+
+    // ---------- UC5 Send overdue invoice reminders ----------
+
+    /** {@code invoicing:overdue} */
+    public void overdue() {
+        show(() -> InvoicingView.overdue(service.listOverdueInvoices()));
+    }
+
+    /** {@code invoicing:remind} sends a reminder for every overdue invoice, at most one per day. */
+    public void remind() {
+        show(() -> InvoicingView.sentReminders(service.sendOverdueReminders()));
+    }
+
+    /** {@code invoicing:reminders} all sent reminders. */
+    public void reminders() {
+        show(() -> InvoicingView.reminders(service.listReminders()));
+    }
+
+    // ---------- UC6 Generate AR/AP aging report ----------
+
+    /** {@code invoicing:aging} */
+    public void aging() {
+        show(() -> InvoicingView.aging(service.agingReport(InvoiceType.CUSTOMER_INVOICE),
+                service.agingReport(InvoiceType.VENDOR_BILL)));
     }
 
     private Invoice find(String id) {

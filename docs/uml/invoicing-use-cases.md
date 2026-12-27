@@ -2,7 +2,7 @@
 
 Owner: Kristern Lim Yu Xi. Copied from `use-case-description-template.md`.
 Spring entry point: main menu `4` (Invoicing & Payments), then the option shown.
-OSGi entry points: Gogo commands for UC-IVC-01 to 04 so far; the others are a later stage.
+OSGi entry points: the `invoicing:` Gogo commands named in each use case.
 
 Business rules were adapted from [deftERP](https://github.com/medbounaga/deftERP) (Apache License 2.0) and
 re-engineered as framework-independent components; no deftERP code was copied.
@@ -201,7 +201,7 @@ terms are fixed once the invoice is validated.
 because the company owes that money itself.
 **Limitation:** sending is simulated: the message is shown on the console and recorded, not emailed.
 **Includes / extends:** none
-**Spring entry point:** `InvoicingMenu` options 13-15 &nbsp;|&nbsp; **OSGi entry point:** none yet
+**Spring entry point:** `InvoicingMenu` options 13-15 &nbsp;|&nbsp; **OSGi entry point:** `invoicing:overdue`, `remind`, `reminders`
 
 ---
 
@@ -234,4 +234,4 @@ because the company owes that money itself.
 **Business rules:** groups are not due, 1-30, 31-60, 61-90 and over 90 days overdue; only the amount still due counts;
 draft, cancelled and paid invoices are left out.
 **Includes / extends:** none
-**Spring entry point:** `InvoicingMenu` option 16 &nbsp;|&nbsp; **OSGi entry point:** none yet
+**Spring entry point:** `InvoicingMenu` option 16 &nbsp;|&nbsp; **OSGi entry point:** `invoicing:aging`

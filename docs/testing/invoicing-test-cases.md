@@ -4,8 +4,8 @@ Owner: Kristern Lim Yu Xi. Copied from `test-case-template.md`.
 
 - **Spring result:** "Pass" means the JUnit test passed (`.\mvnw.cmd clean install`, 2026-12-16). The main flows and
   errors were also run through the Spring menu, with scripted input.
-- **OSGi result:** UC-IVC-01 to 04 were run with Gogo commands on 2026-12-27, and the output matched the Spring menu.
-  The other use cases have no commands yet. "-" = not run.
+- **OSGi result:** all six use cases were run with Gogo commands on 2026-12-27, and the output matched the Spring menu.
+  "n/a" = only testable in a unit test.
 - **Screenshots:** in `docs/report/screenshots/`, from two Spring sessions on 2026-12-16, so invoice ids can differ
   from the steps below. "n/a" = only testable in a unit test.
 - **Spring menu path:** main menu `4` (Invoicing & Payments), then the option number shown in Steps.
@@ -28,7 +28,7 @@ Run the unit tests only:
 | TC-IVC-02 | Create customer invoice | SO-002 not invoiced | Option 5: SO-002, C-002, Syarikat Pejabat Moden, 2520.00 | "Created INV-003 (DRAFT)", due today + 30 | Pass | Pass (`invoicing:newinvoice`) | `createCustomerInvoice` | ivc-02-spring.png |
 | TC-IVC-03 | Create vendor bill | PO-002 not billed | Option 6: PO-002, V-002, Besi Kuat Hardware, 1350 | "Created BILL-002 (DRAFT)" | Pass | Pass (`invoicing:newbill`) | `createVendorBill` | ivc-03-spring.png |
 | TC-IVC-04 | Create (invalid) | - | Amount 0; SO-003 again | "Amount must be positive"; "SO-003 already has an invoice" | Pass | Pass (`invoicing:newinvoice`) | `rejectsInvalid` | ivc-04-spring(1).png, ivc-04-spring(2).png |
-| TC-IVC-05 | Outstanding total per partner | - | (unit test only) | C-003 RM 5,840.00; C-001 RM 0.00 | Pass | - | `outstandingAmount` | n/a |
+| TC-IVC-05 | Outstanding total per partner | - | (unit test only) | C-003 RM 5,840.00; C-001 RM 0.00 | Pass | n/a | `outstandingAmount` | n/a |
 | TC-IVC-06 | List by type | Seed data loaded | Option 2; option 3 | INV-001 and INV-002; BILL-001 | Pass | Pass (`invoicing:invoices`, `invoicing:bills`) | `listByType` | ivc-06-spring.png |
 | TC-IVC-07 | View | - | Option 4: INV-001; INV-999 | INV-001 details; "Unknown invoice: INV-999" | Pass | Pass (`invoicing:view`) | `findInvoice` | ivc-07-spring(1).png, ivc-07-spring(2).png |
 | TC-IVC-08 | Edit draft | INV-003 DRAFT | Option 7: INV-003, new amount, earlier date | Amount and date updated; due date still 30 days later | Pass | Pass (`invoicing:edit`) | `updateDraft` | ivc-08-spring.png |
@@ -73,19 +73,25 @@ To get an overdue invoice before 2026-12-19: create INV-003 (option 5), date it 
 
 | TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
 |---|---|---|---|---|---|---|---|---|
-| TC-IVC-27 | List overdue invoices | INV-003 overdue | Option 13 | INV-003 listed; BILL-001 (a vendor bill) not listed | Pass | - | `listOverdue` | ivc-28-spring(1).png |
-| TC-IVC-28 | Send reminders | INV-003 overdue | Option 14; then option 15 | Message to the customer with days overdue and amount due; REM-001 in the history | Pass | - | `sendReminders` | ivc-28-spring(1).png, ivc-28-spring(2).png, ivc-28-spring(3).png |
-| TC-IVC-29 | One reminder per day | After TC-IVC-28 | Option 14 again | "No reminders to send"; a new one is possible the next day (unit test) | Pass | - | `oneReminderPerDay` | ivc-29-spring.png |
-| TC-IVC-30 | Nothing owed | No overdue invoices | Options 13 and 14 | "No overdue customer invoices."; "No reminders to send" | Pass | - | `noReminderWhenNothingOwed` | ivc-30-spring.png |
+| TC-IVC-27 | List overdue invoices | INV-003 overdue | Option 13 | INV-003 listed; BILL-001 (a vendor bill) not listed | Pass | Pass (`invoicing:overdue`) | `listOverdue` | ivc-28-spring(1).png |
+| TC-IVC-28 | Send reminders | INV-003 overdue | Option 14; then option 15 | Message to the customer with days overdue and amount due; REM-001 in the history | Pass | Pass (`invoicing:remind`, `invoicing:reminders`) | `sendReminders` | ivc-28-spring(1).png, ivc-28-spring(2).png, ivc-28-spring(3).png |
+| TC-IVC-29 | One reminder per day | After TC-IVC-28 | Option 14 again | "No reminders to send"; a new one is possible the next day (unit test) | Pass | Pass (`invoicing:remind`) | `oneReminderPerDay` | ivc-29-spring.png |
+| TC-IVC-30 | Nothing owed | No overdue invoices | Options 13 and 14 | "No overdue customer invoices."; "No reminders to send" | Pass | Pass (`invoicing:overdue`, `invoicing:remind`) | `noReminderWhenNothingOwed` | ivc-30-spring.png |
 
 ### UC-IVC-06 Generate AR/AP aging report
 
 | TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
 |---|---|---|---|---|---|---|---|---|
-| TC-IVC-31 | AR and AP report | Seed data loaded, before 2026-12-19 | Option 16 | AR: C-003 RM 5,840.00 not due; AP: V-001 RM 4,800.00 in 1-30 days. (In the screenshot INV-001 is already paid and INV-003 is overdue) | Pass | - | `agingSeparatesArAndAp` | ivc-31-spring.png |
-| TC-IVC-32 | Group boundaries | - | (unit test only) | Changes group at 0/1, 30/31, 60/61 and 90/91 days | Pass | - | `agingBoundaries` | n/a |
-| TC-IVC-33 | Totals per partner | Part payment and a second invoice | (unit test only) | Only the amount still due is added up | Pass | - | `agingAddsUpPerPartner` | n/a |
-| TC-IVC-34 | Nothing owed | INV-001 and BILL-001 paid (option 10) | Option 16 | "Nothing outstanding." for AR and AP | Pass | - | `agingLeavesOutNotOwed` | ivc-34-spring.png |
+| TC-IVC-31 | AR and AP report | Seed data loaded, before 2026-12-19 | Option 16 | AR: C-003 RM 5,840.00 not due; AP: V-001 RM 4,800.00 in 1-30 days. (In the screenshot INV-001 is already paid and INV-003 is overdue) | Pass | Pass (`invoicing:aging`) | `agingSeparatesArAndAp` | ivc-31-spring.png |
+| TC-IVC-32 | Group boundaries | - | (unit test only) | Changes group at 0/1, 30/31, 60/61 and 90/91 days | Pass | n/a | `agingBoundaries` | n/a |
+| TC-IVC-33 | Totals per partner | Part payment and a second invoice | (unit test only) | Only the amount still due is added up | Pass | n/a | `agingAddsUpPerPartner` | n/a |
+| TC-IVC-34 | Nothing owed | INV-001 and BILL-001 paid (option 10) | Option 16 | "Nothing outstanding." for AR and AP | Pass | Pass (`invoicing:aging`) | `agingLeavesOutNotOwed` | ivc-34-spring.png |
+
+### OSGi only: dynamic services
+
+| TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
+|---|---|---|---|---|---|---|---|---|
+| TC-IVC-35 | Accounting stopped and restarted | INV-001 part paid, one reminder sent | `lb` to find the Accounting bundle id; `stop <id>`; `invoicing:list`; `start <id>`; `invoicing:view INV-001`; `invoicing:reminders` | Invoicing goes offline ("Command not found"), then comes back with its invoices, payments and reminders kept. Accounting reloads its seed data, so its journal numbering starts again at JE-007 | n/a | Pass | n/a | - |
 
 ---
 

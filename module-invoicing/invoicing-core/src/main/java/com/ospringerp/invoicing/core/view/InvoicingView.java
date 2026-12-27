@@ -129,6 +129,11 @@ public final class InvoicingView {
         return "Reminders\n" + table.render();
     }
 
+    /** The AR report, then the AP report. */
+    public static String aging(AgingReport receivable, AgingReport payable) {
+        return aging(receivable) + "\n" + aging(payable);
+    }
+
     public static String aging(AgingReport report) {
         boolean customer = report.type() == InvoiceType.CUSTOMER_INVOICE;
         String title = (customer ? "Accounts Receivable" : "Accounts Payable") + " aging as of " + report.asOf() + "\n";

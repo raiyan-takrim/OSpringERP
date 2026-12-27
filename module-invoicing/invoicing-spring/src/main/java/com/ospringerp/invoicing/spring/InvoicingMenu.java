@@ -76,11 +76,8 @@ public class InvoicingMenu implements ModuleMenu {
                     case 13 -> out.print(InvoicingView.overdue(service.listOverdueInvoices()));
                     case 14 -> out.print(InvoicingView.sentReminders(service.sendOverdueReminders()));
                     case 15 -> out.print(InvoicingView.reminders(service.listReminders()));
-                    case 16 -> {
-                        out.print(InvoicingView.aging(service.agingReport(InvoiceType.CUSTOMER_INVOICE)));
-                        out.println();
-                        out.print(InvoicingView.aging(service.agingReport(InvoiceType.VENDOR_BILL)));
-                    }
+                    case 16 -> out.print(InvoicingView.aging(service.agingReport(InvoiceType.CUSTOMER_INVOICE),
+                            service.agingReport(InvoiceType.VENDOR_BILL)));
                     default -> out.println("Unknown option.");
                 }
             } catch (IllegalArgumentException | IllegalStateException e) {
