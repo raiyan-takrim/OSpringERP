@@ -4,7 +4,7 @@ Owner: Kristern Lim Yu Xi. Copied from `test-case-template.md`.
 
 - **Spring result:** "Pass" means the JUnit test passed (`.\mvnw.cmd clean install`, 2026-12-16). The main flows and
   errors were also run through the Spring menu, with scripted input.
-- **OSGi result:** UC-IVC-01 to 03 were run with Gogo commands on 2026-12-27, and the output matched the Spring menu.
+- **OSGi result:** UC-IVC-01 to 04 were run with Gogo commands on 2026-12-27, and the output matched the Spring menu.
   The other use cases have no commands yet. "-" = not run.
 - **Screenshots:** in `docs/report/screenshots/`, from two Spring sessions on 2026-12-16, so invoice ids can differ
   from the steps below. "n/a" = only testable in a unit test.
@@ -62,9 +62,9 @@ Run the unit tests only:
 
 | TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
 |---|---|---|---|---|---|---|---|---|
-| TC-IVC-24 | Set payment terms | INV-003 DRAFT | Option 12: INV-003, 2 (Net 7) | Due date = invoice date + 7 days; "Terms: Net 7" | Pass | - | `setPaymentTerm`, `InvoicingViewTest.showsTerms` | ivc-24-spring.png |
-| TC-IVC-25 | Terms kept when the date changes | INV-003 DRAFT, Net 7 | Option 7: INV-003, blank, earlier date | Due date still 7 days after the new invoice date | Pass | - | `termsKeptWhenDateChanges` | ivc-25-spring.png |
-| TC-IVC-26 | Set terms (invalid) | - | Option 12: INV-001 (OPEN); INV-999; choice 9 | Error message; due date unchanged | Pass | - | `setPaymentTermInvalid` | ivc-26-spring.png |
+| TC-IVC-24 | Set payment terms | INV-003 DRAFT | Option 12: INV-003, 2 (Net 7) | Due date = invoice date + 7 days; "Terms: Net 7" | Pass | Pass (`invoicing:terms`) | `setPaymentTerm`, `InvoicingViewTest.showsTerms` | ivc-24-spring.png |
+| TC-IVC-25 | Terms kept when the date changes | INV-003 DRAFT, Net 7 | Option 7: INV-003, blank, earlier date | Due date still 7 days after the new invoice date | Pass | Pass (`invoicing:edit`) | `termsKeptWhenDateChanges` | ivc-25-spring.png |
+| TC-IVC-26 | Set terms (invalid) | - | Option 12: INV-001 (OPEN); INV-999; choice 9 | Error message; due date unchanged | Pass | Pass (`invoicing:terms`) | `setPaymentTermInvalid` | ivc-26-spring.png |
 
 ### UC-IVC-05 Send overdue invoice reminders
 

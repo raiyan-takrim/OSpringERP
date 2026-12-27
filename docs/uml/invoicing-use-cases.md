@@ -2,7 +2,7 @@
 
 Owner: Kristern Lim Yu Xi. Copied from `use-case-description-template.md`.
 Spring entry point: main menu `4` (Invoicing & Payments), then the option shown.
-OSGi entry points: Gogo commands for UC-IVC-01 to 03 so far; the others are a later stage.
+OSGi entry points: Gogo commands for UC-IVC-01 to 04 so far; the others are a later stage.
 
 Business rules were adapted from [deftERP](https://github.com/medbounaga/deftERP) (Apache License 2.0) and
 re-engineered as framework-independent components; no deftERP code was copied.
@@ -166,7 +166,7 @@ debit Accounts Payable (2000), credit Cash at Bank (1000); no overpayment; payme
 **Business rules:** due date = invoice date + days; new invoices use Net 30; changing the invoice date keeps the terms;
 terms are fixed once the invoice is validated.
 **Includes / extends:** none
-**Spring entry point:** `InvoicingMenu` option 12 &nbsp;|&nbsp; **OSGi entry point:** none yet
+**Spring entry point:** `InvoicingMenu` option 12 &nbsp;|&nbsp; **OSGi entry point:** `invoicing:terms`
 
 ---
 

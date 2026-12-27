@@ -1,6 +1,7 @@
 package com.ospringerp.invoicing.core.view;
 
 import com.ospringerp.common.Money;
+import com.ospringerp.invoicing.api.PaymentTerm;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -22,6 +23,16 @@ public final class InvoicingInput {
     /** Blank gives the default. */
     public static Money amount(String text, Money defaultAmount) {
         return text.isBlank() ? defaultAmount : amount(text);
+    }
+
+    /** The number shown by {@link InvoicingView#paymentTerms()}, starting at 1. */
+    public static PaymentTerm paymentTerm(String number) {
+        for (PaymentTerm term : PaymentTerm.values()) {
+            if (String.valueOf(term.ordinal() + 1).equals(number)) {
+                return term;
+            }
+        }
+        throw new IllegalArgumentException("Unknown payment terms: " + number);
     }
 
     /** Blank gives the default. */

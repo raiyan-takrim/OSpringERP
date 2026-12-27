@@ -14,7 +14,7 @@ public class InvoicingCommands {
     /** Command names registered by the activator. */
     static final String[] FUNCTIONS = {
             "list", "invoices", "bills", "view", "newinvoice", "newbill", "edit", "cancel",
-            "validate", "pay", "payments"};
+            "validate", "pay", "payments", "terms"};
 
     private final InvoicingService service;
 
@@ -106,6 +106,18 @@ public class InvoicingCommands {
     /** {@code invoicing:payments} */
     public void payments() {
         show(() -> InvoicingView.payments(service.listPayments()));
+    }
+
+    // ---------- UC4 Calculate due dates from payment terms ----------
+
+    /** {@code invoicing:terms} the numbered terms to choose from. */
+    public void terms() {
+        show(InvoicingView::paymentTerms);
+    }
+
+    /** {@code invoicing:terms INV-003 2} sets the terms and recalculates the due date. */
+    public void terms(String id, String number) {
+        show(() -> InvoicingView.termsSet(service.setPaymentTerm(id, InvoicingInput.paymentTerm(number))));
     }
 
     private Invoice find(String id) {

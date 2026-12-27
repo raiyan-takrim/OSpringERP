@@ -56,6 +56,10 @@ public final class InvoicingView {
         return "Updated " + e.id() + ".\n" + detail(e);
     }
 
+    public static String termsSet(Invoice e) {
+        return "Updated " + e.id() + ". It is now due on " + e.dueDate() + ".\n" + detail(e);
+    }
+
     public static String cancelled(Invoice e) {
         return "Cancelled " + e.id() + ".\n";
     }

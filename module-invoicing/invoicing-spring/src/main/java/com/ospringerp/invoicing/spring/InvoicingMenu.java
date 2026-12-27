@@ -6,7 +6,6 @@ import com.ospringerp.common.console.ModuleMenu;
 import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.invoicing.api.InvoiceType;
 import com.ospringerp.invoicing.api.InvoicingService;
-import com.ospringerp.invoicing.api.PaymentTerm;
 import com.ospringerp.invoicing.core.view.InvoicingInput;
 import com.ospringerp.invoicing.core.view.InvoicingView;
 import java.io.PrintStream;
@@ -197,12 +196,7 @@ public class InvoicingMenu implements ModuleMenu {
         if (number == null) {
             return;
         }
-        PaymentTerm[] terms = PaymentTerm.values();
-        if (number < 1 || number > terms.length) {
-            throw new IllegalArgumentException("Unknown payment terms: " + number);
-        }
-        Invoice updated = service.setPaymentTerm(id, terms[number - 1]);
-        out.println("Updated " + updated.id() + ". It is now due on " + updated.dueDate() + ".");
-        out.print(InvoicingView.detail(updated));
+        out.print(InvoicingView.termsSet(
+                service.setPaymentTerm(id, InvoicingInput.paymentTerm(number.toString()))));
     }
 }
