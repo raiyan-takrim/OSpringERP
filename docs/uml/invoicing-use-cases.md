@@ -2,7 +2,7 @@
 
 Owner: Kristern Lim Yu Xi. Copied from `use-case-description-template.md`.
 Spring entry point: main menu `4` (Invoicing & Payments), then the option shown.
-OSGi entry points: Gogo commands for UC-IVC-01 so far; the others are a later stage.
+OSGi entry points: Gogo commands for UC-IVC-01 and 02 so far; the others are a later stage.
 
 Business rules were adapted from [deftERP](https://github.com/medbounaga/deftERP) (Apache License 2.0) and
 re-engineered as framework-independent components; no deftERP code was copied.
@@ -87,12 +87,12 @@ call those modules (no dependency cycles, see `docs/api-contracts.md`).
 
 - 2a. Unknown id: "Unknown invoice: INV-999".
 - 2b. Not DRAFT: "INV-001 is OPEN: only DRAFT invoices can be validated".
-- 3a. Accounting refuses the entry: its error is shown and the invoice stays DRAFT.
+- 3a. Accounting refuses the entry, e.g. its month is closed: its error is shown and the invoice stays DRAFT.
 
 **Business rules:** customer invoice = debit Accounts Receivable (1100), credit Sales Revenue (4000); vendor bill =
 debit Purchases (5000), credit Accounts Payable (2000); each invoice is posted once.
 **Includes / extends:** <<include>> Post journal entry (Accounting)
-**Spring entry point:** `InvoicingMenu` option 9 &nbsp;|&nbsp; **OSGi entry point:** none yet
+**Spring entry point:** `InvoicingMenu` option 9 &nbsp;|&nbsp; **OSGi entry point:** `invoicing:validate`
 
 ---
 

@@ -12,7 +12,8 @@ public class InvoicingCommands {
 
     /** Command names registered by the activator. */
     static final String[] FUNCTIONS = {
-            "list", "invoices", "bills", "view", "newinvoice", "newbill", "edit", "cancel"};
+            "list", "invoices", "bills", "view", "newinvoice", "newbill", "edit", "cancel",
+            "validate"};
 
     private final InvoicingService service;
 
@@ -73,6 +74,13 @@ public class InvoicingCommands {
     /** {@code invoicing:cancel INV-001} */
     public void cancel(String id) {
         show(() -> InvoicingView.cancelled(service.cancelInvoice(id)));
+    }
+
+    // ---------- UC2 Validate invoice from draft to open ----------
+
+    /** {@code invoicing:validate INV-003} posts it to Accounting. */
+    public void validate(String id) {
+        show(() -> InvoicingView.validated(service.validateInvoice(id)));
     }
 
     private Invoice find(String id) {

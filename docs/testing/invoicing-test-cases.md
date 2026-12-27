@@ -4,8 +4,8 @@ Owner: Kristern Lim Yu Xi. Copied from `test-case-template.md`.
 
 - **Spring result:** "Pass" means the JUnit test passed (`.\mvnw.cmd clean install`, 2026-12-16). The main flows and
   errors were also run through the Spring menu, with scripted input.
-- **OSGi result:** UC-IVC-01 was run with Gogo commands on 2026-12-27, and the output matched the Spring menu. The other
-  use cases have no commands yet. "-" = not run.
+- **OSGi result:** UC-IVC-01 and 02 were run with Gogo commands on 2026-12-27, and the output matched the Spring menu.
+  The other use cases have no commands yet. "-" = not run.
 - **Screenshots:** in `docs/report/screenshots/`, from two Spring sessions on 2026-12-16, so invoice ids can differ
   from the steps below. "n/a" = only testable in a unit test.
 - **Spring menu path:** main menu `4` (Invoicing & Payments), then the option number shown in Steps.
@@ -41,11 +41,11 @@ Run the unit tests only:
 
 | TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
 |---|---|---|---|---|---|---|---|---|
-| TC-IVC-13 | Validate customer invoice | INV-003 DRAFT | Option 9: INV-003 | INV-003 OPEN; "Posted JE-001 to Accounting: debit 1100, credit 4000" | Pass | - | `validateCustomerInvoice` | ivc-13-spring.png |
-| TC-IVC-14 | Validate vendor bill | BILL-002 DRAFT | Option 9: BILL-002 | BILL-002 OPEN; debit 5000, credit 2000 | Pass | - | `validateVendorBill` | ivc-14-spring.png |
-| TC-IVC-15 | Validate (invalid) | - | Option 9: INV-001 (OPEN), INV-002 (PAID), a cancelled invoice, INV-999 | "only DRAFT invoices can be validated"; unknown invoice error; nothing posted | Pass | - | `validateInvalid` | ivc-15-spring.png |
-| TC-IVC-16 | Accounting refuses the entry | Accounting throws | (unit test only) | Invoice stays DRAFT and editable | Pass | - | `accountingRefusesEntry` | n/a |
-| TC-IVC-17 | Validated invoice is locked | INV-003 OPEN | Options 7, 8 and 9 on INV-003 | "only DRAFT invoices can be edited / cancelled / validated"; posted once | Pass | - | `validatedInvoiceIsLocked` | ivc-17-spring.png |
+| TC-IVC-13 | Validate customer invoice | INV-003 DRAFT | Option 9: INV-003 | INV-003 OPEN; "Posted JE-007 to Accounting: debit 1100, credit 4000" (JE-001 in older screenshots, before Accounting had seed entries) | Pass | Pass (`invoicing:validate`) | `validateCustomerInvoice` | ivc-13-spring.png |
+| TC-IVC-14 | Validate vendor bill | BILL-002 DRAFT | Option 9: BILL-002 | BILL-002 OPEN; debit 5000, credit 2000 | Pass | Pass (`invoicing:validate`) | `validateVendorBill` | ivc-14-spring.png |
+| TC-IVC-15 | Validate (invalid) | - | Option 9: INV-001 (OPEN), INV-002 (PAID), a cancelled invoice, INV-999 | "only DRAFT invoices can be validated"; unknown invoice error; nothing posted | Pass | Pass (`invoicing:validate`) | `validateInvalid` | ivc-15-spring.png |
+| TC-IVC-16 | Accounting refuses the entry | Month 2026-11 closed in Accounting (unit test: Accounting throws) | Validate a DRAFT dated 2026-11-20 | "Accounting period 2026-11 is closed"; invoice stays DRAFT and editable | Pass | Pass (`invoicing:validate`) | `accountingRefusesEntry` | n/a |
+| TC-IVC-17 | Validated invoice is locked | INV-003 OPEN | Options 7, 8 and 9 on INV-003 | "only DRAFT invoices can be edited / cancelled / validated"; posted once | Pass | Pass (`invoicing:edit`, `invoicing:cancel`, `invoicing:validate`) | `validatedInvoiceIsLocked` | ivc-17-spring.png |
 
 ### UC-IVC-03 Register full or partial payments
 
