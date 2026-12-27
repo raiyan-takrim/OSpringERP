@@ -4,7 +4,7 @@ Owner: Kristern Lim Yu Xi. Copied from `test-case-template.md`.
 
 - **Spring result:** "Pass" means the JUnit test passed (`.\mvnw.cmd clean install`, 2026-12-16). The main flows and
   errors were also run through the Spring menu, with scripted input.
-- **OSGi result:** UC-IVC-01 and 02 were run with Gogo commands on 2026-12-27, and the output matched the Spring menu.
+- **OSGi result:** UC-IVC-01 to 03 were run with Gogo commands on 2026-12-27, and the output matched the Spring menu.
   The other use cases have no commands yet. "-" = not run.
 - **Screenshots:** in `docs/report/screenshots/`, from two Spring sessions on 2026-12-16, so invoice ids can differ
   from the steps below. "n/a" = only testable in a unit test.
@@ -51,12 +51,12 @@ Run the unit tests only:
 
 | TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
 |---|---|---|---|---|---|---|---|---|
-| TC-IVC-18 | Pay in full | INV-001 OPEN | Option 10: INV-001, blank, blank | PAID, RM 0.00 due; debit 1000, credit 1100 | Pass | - | `payInFull` | ivc-18-spring.png |
-| TC-IVC-19 | Pay in parts | INV-001 OPEN | Option 10: INV-001, 2000; then 3840; then option 4: INV-001 | PARTIALLY_PAID, RM 3,840.00 due; then PAID; both payments listed | Pass | - | `payInParts` | ivc-19-spring(1).png, ivc-19-spring(2).png |
-| TC-IVC-20 | Pay vendor bill | BILL-001 OPEN | Option 10: BILL-001, blank, blank | PAID; debit 2000, credit 1000 | Pass | - | `payVendorBill` | ivc-20-spring.png |
-| TC-IVC-21 | Payment (invalid values) | INV-001 OPEN | Option 10: more than due; 0; future date; date before the invoice | Error message; nothing posted | Pass | - | `paymentInvalidValues` | ivc-21-spring.png |
-| TC-IVC-22 | Payment (invalid status) | - | Option 10: a DRAFT, INV-002 (PAID), a cancelled invoice, INV-999 | "only OPEN or PARTIALLY_PAID invoices can be paid"; unknown invoice error | Pass | - | `paymentInvalidStatus` | ivc-22-spring.png |
-| TC-IVC-23 | Accounting refuses the entry | Accounting throws | (unit test only) | No payment saved; invoice unchanged | Pass | - | `accountingRefusesPayment` | n/a |
+| TC-IVC-18 | Pay in full | INV-001 OPEN | Option 10: INV-001, blank, blank | PAID, RM 0.00 due; debit 1000, credit 1100 | Pass | Pass (`invoicing:pay`) | `payInFull` | ivc-18-spring.png |
+| TC-IVC-19 | Pay in parts | INV-001 OPEN | Option 10: INV-001, 2000; then 3840; then option 4: INV-001 | PARTIALLY_PAID, RM 3,840.00 due; then PAID; both payments listed | Pass | Pass (`invoicing:pay`, `invoicing:view`) | `payInParts` | ivc-19-spring(1).png, ivc-19-spring(2).png |
+| TC-IVC-20 | Pay vendor bill | BILL-001 OPEN | Option 10: BILL-001, blank, blank | PAID; debit 2000, credit 1000 | Pass | Pass (`invoicing:pay`) | `payVendorBill` | ivc-20-spring.png |
+| TC-IVC-21 | Payment (invalid values) | INV-001 OPEN | Option 10: more than due; 0; future date; date before the invoice | Error message; nothing posted | Pass | Pass (`invoicing:pay`) | `paymentInvalidValues` | ivc-21-spring.png |
+| TC-IVC-22 | Payment (invalid status) | - | Option 10: a DRAFT, INV-002 (PAID), a cancelled invoice, INV-999 | "only OPEN or PARTIALLY_PAID invoices can be paid"; unknown invoice error | Pass | Pass (`invoicing:pay`) | `paymentInvalidStatus` | ivc-22-spring.png |
+| TC-IVC-23 | Accounting refuses the entry | Month 2026-11 closed in Accounting (unit test: Accounting throws) | Pay INV-001, 100, dated 2026-11-25 | "Accounting period 2026-11 is closed"; no payment saved; invoice unchanged | Pass | Pass (`invoicing:pay`) | `accountingRefusesPayment` | n/a |
 
 ### UC-IVC-04 Calculate due dates from payment terms
 

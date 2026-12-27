@@ -5,6 +5,7 @@ import com.ospringerp.invoicing.api.InvoiceType;
 import com.ospringerp.invoicing.api.InvoicingService;
 import com.ospringerp.invoicing.core.view.InvoicingInput;
 import com.ospringerp.invoicing.core.view.InvoicingView;
+import java.time.LocalDate;
 import java.util.function.Supplier;
 
 /** Gogo commands, scope {@code invoicing}. Quote values with spaces. Same output as the Spring menu. */
@@ -13,7 +14,7 @@ public class InvoicingCommands {
     /** Command names registered by the activator. */
     static final String[] FUNCTIONS = {
             "list", "invoices", "bills", "view", "newinvoice", "newbill", "edit", "cancel",
-            "validate"};
+            "validate", "pay", "payments"};
 
     private final InvoicingService service;
 
@@ -81,6 +82,30 @@ public class InvoicingCommands {
     /** {@code invoicing:validate INV-003} posts it to Accounting. */
     public void validate(String id) {
         show(() -> InvoicingView.validated(service.validateInvoice(id)));
+    }
+
+    // ---------- UC3 Register full or partial payments ----------
+
+    /** {@code invoicing:pay INV-001} pays in full, today. */
+    public void pay(String id) {
+        pay(id, "", "");
+    }
+
+    /** {@code invoicing:pay INV-001 2000.00} pays part of it, today. */
+    public void pay(String id, String amount) {
+        pay(id, amount, "");
+    }
+
+    /** {@code invoicing:pay INV-001 2000.00 2026-12-20}; "" as amount pays in full. */
+    public void pay(String id, String amount, String date) {
+        show(() -> InvoicingView.paid(service.registerPayment(id,
+                InvoicingInput.amount(amount, find(id).amountDue()),
+                InvoicingInput.date(date, LocalDate.now()))));
+    }
+
+    /** {@code invoicing:payments} */
+    public void payments() {
+        show(() -> InvoicingView.payments(service.listPayments()));
     }
 
     private Invoice find(String id) {

@@ -2,7 +2,7 @@
 
 Owner: Kristern Lim Yu Xi. Copied from `use-case-description-template.md`.
 Spring entry point: main menu `4` (Invoicing & Payments), then the option shown.
-OSGi entry points: Gogo commands for UC-IVC-01 and 02 so far; the others are a later stage.
+OSGi entry points: Gogo commands for UC-IVC-01 to 03 so far; the others are a later stage.
 
 Business rules were adapted from [deftERP](https://github.com/medbounaga/deftERP) (Apache License 2.0) and
 re-engineered as framework-independent components; no deftERP code was copied.
@@ -125,12 +125,12 @@ debit Purchases (5000), credit Accounts Payable (2000); each invoice is posted o
 - 3a. Wrong status: "INV-002 is PAID: only OPEN or PARTIALLY_PAID invoices can be paid".
 - 3b. Too much: "Payment RM 9,999.00 is more than the amount due RM 5,840.00".
 - 3c. Amount zero or negative, or date in the future or before the invoice date: error message.
-- 4a. Accounting refuses the entry: its error is shown and nothing is saved.
+- 4a. Accounting refuses the entry, e.g. its month is closed: its error is shown and nothing is saved.
 
 **Business rules:** customer payment = debit Cash at Bank (1000), credit Accounts Receivable (1100); vendor payment =
 debit Accounts Payable (2000), credit Cash at Bank (1000); no overpayment; payments are never changed or deleted.
 **Includes / extends:** <<include>> Post journal entry (Accounting)
-**Spring entry point:** `InvoicingMenu` options 10-11 &nbsp;|&nbsp; **OSGi entry point:** none yet
+**Spring entry point:** `InvoicingMenu` options 10-11 &nbsp;|&nbsp; **OSGi entry point:** `invoicing:pay`, `payments`
 
 ---
 
