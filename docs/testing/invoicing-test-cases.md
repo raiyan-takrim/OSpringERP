@@ -4,7 +4,8 @@ Owner: Kristern Lim Yu Xi. Copied from `test-case-template.md`.
 
 - **Spring result:** "Pass" means the JUnit test passed (`.\mvnw.cmd clean install`, 2026-12-16). The main flows and
   errors were also run through the Spring menu, with scripted input.
-- **OSGi result:** only `invoicing:list` exists so far; the other Gogo commands are a later stage. "-" = not run.
+- **OSGi result:** UC-IVC-01 was run with Gogo commands on 2026-12-27, and the output matched the Spring menu. The other
+  use cases have no commands yet. "-" = not run.
 - **Screenshots:** in `docs/report/screenshots/`, from two Spring sessions on 2026-12-16, so invoice ids can differ
   from the steps below. "n/a" = only testable in a unit test.
 - **Spring menu path:** main menu `4` (Invoicing & Payments), then the option number shown in Steps.
@@ -24,17 +25,17 @@ Run the unit tests only:
 | TC ID | Use case | Pre-condition | Steps / input | Expected result | Spring result | OSGi result | Unit test | Screenshot |
 |---|---|---|---|---|---|---|---|---|
 | TC-IVC-01 | List all | Seed data loaded | Option 1 | BILL-001, INV-001, INV-002 | Pass | Pass (`invoicing:list`) | `listReturnsSeedData` | ivc-01-spring.png |
-| TC-IVC-02 | Create customer invoice | SO-002 not invoiced | Option 5: SO-002, C-002, Syarikat Pejabat Moden, 2520.00 | "Created INV-003 (DRAFT)", due today + 30 | Pass | - | `createCustomerInvoice` | ivc-02-spring.png |
-| TC-IVC-03 | Create vendor bill | PO-002 not billed | Option 6: PO-002, V-002, Besi Kuat Hardware, 1350 | "Created BILL-002 (DRAFT)" | Pass | - | `createVendorBill` | ivc-03-spring.png |
-| TC-IVC-04 | Create (invalid) | - | Amount 0; SO-003 again | "Amount must be positive"; "SO-003 already has an invoice" | Pass | - | `rejectsInvalid` | ivc-04-spring(1).png, ivc-04-spring(2).png |
+| TC-IVC-02 | Create customer invoice | SO-002 not invoiced | Option 5: SO-002, C-002, Syarikat Pejabat Moden, 2520.00 | "Created INV-003 (DRAFT)", due today + 30 | Pass | Pass (`invoicing:newinvoice`) | `createCustomerInvoice` | ivc-02-spring.png |
+| TC-IVC-03 | Create vendor bill | PO-002 not billed | Option 6: PO-002, V-002, Besi Kuat Hardware, 1350 | "Created BILL-002 (DRAFT)" | Pass | Pass (`invoicing:newbill`) | `createVendorBill` | ivc-03-spring.png |
+| TC-IVC-04 | Create (invalid) | - | Amount 0; SO-003 again | "Amount must be positive"; "SO-003 already has an invoice" | Pass | Pass (`invoicing:newinvoice`) | `rejectsInvalid` | ivc-04-spring(1).png, ivc-04-spring(2).png |
 | TC-IVC-05 | Outstanding total per partner | - | (unit test only) | C-003 RM 5,840.00; C-001 RM 0.00 | Pass | - | `outstandingAmount` | n/a |
-| TC-IVC-06 | List by type | Seed data loaded | Option 2; option 3 | INV-001 and INV-002; BILL-001 | Pass | - | `listByType` | ivc-06-spring.png |
-| TC-IVC-07 | View | - | Option 4: INV-001; INV-999 | INV-001 details; "Unknown invoice: INV-999" | Pass | - | `findInvoice` | ivc-07-spring(1).png, ivc-07-spring(2).png |
-| TC-IVC-08 | Edit draft | INV-003 DRAFT | Option 7: INV-003, new amount, earlier date | Amount and date updated; due date still 30 days later | Pass | - | `updateDraft` | ivc-08-spring.png |
-| TC-IVC-09 | Edit (invalid) | - | Option 7: INV-001 (OPEN); future date; amount 0 or negative; INV-999 | Error message; invoice unchanged | Pass | - | `updateDraftInvalid` | ivc-09-spring(1).png, ivc-09-spring(2).png |
-| TC-IVC-10 | Cancel draft | INV-003 DRAFT | Option 8: INV-003; then option 5 for SO-002 again | INV-003 CANCELLED, original amount kept, Due shows "-"; new invoice is INV-004 | Pass | - | `cancelDraft`, `InvoicingViewTest` | ivc-10-spring.png |
-| TC-IVC-11 | Cancel (invalid) | - | Option 8: INV-001 (OPEN), INV-002 (PAID), INV-003 twice, INV-999 | "only DRAFT invoices can be cancelled"; unknown invoice error | Pass | - | `cancelInvalid` | ivc-11-spring.png |
-| TC-IVC-12 | Create with missing values | - | (unit test only; the menu asks again if blank) | Error; nothing saved | Pass | - | `createRequiresText` | n/a |
+| TC-IVC-06 | List by type | Seed data loaded | Option 2; option 3 | INV-001 and INV-002; BILL-001 | Pass | Pass (`invoicing:invoices`, `invoicing:bills`) | `listByType` | ivc-06-spring.png |
+| TC-IVC-07 | View | - | Option 4: INV-001; INV-999 | INV-001 details; "Unknown invoice: INV-999" | Pass | Pass (`invoicing:view`) | `findInvoice` | ivc-07-spring(1).png, ivc-07-spring(2).png |
+| TC-IVC-08 | Edit draft | INV-003 DRAFT | Option 7: INV-003, new amount, earlier date | Amount and date updated; due date still 30 days later | Pass | Pass (`invoicing:edit`) | `updateDraft` | ivc-08-spring.png |
+| TC-IVC-09 | Edit (invalid) | - | Option 7: INV-001 (OPEN); future date; amount 0 or negative; INV-999 | Error message; invoice unchanged | Pass | Pass (`invoicing:edit`) | `updateDraftInvalid` | ivc-09-spring(1).png, ivc-09-spring(2).png |
+| TC-IVC-10 | Cancel draft | INV-003 DRAFT | Option 8: INV-003; then option 5 for SO-002 again | INV-003 CANCELLED, original amount kept, Due shows "-"; new invoice is INV-004 | Pass | Pass (`invoicing:cancel`, `invoicing:newinvoice`) | `cancelDraft`, `InvoicingViewTest` | ivc-10-spring.png |
+| TC-IVC-11 | Cancel (invalid) | - | Option 8: INV-001 (OPEN), INV-002 (PAID), INV-003 twice, INV-999 | "only DRAFT invoices can be cancelled"; unknown invoice error | Pass | Pass (`invoicing:cancel`) | `cancelInvalid` | ivc-11-spring.png |
+| TC-IVC-12 | Create with missing values | - | OSGi: "" as a value (the Spring menu asks again if blank) | Error; nothing saved | Pass | Pass (`invoicing:newinvoice`) | `createRequiresText` | n/a |
 
 ### UC-IVC-02 Validate invoice from draft to open
 

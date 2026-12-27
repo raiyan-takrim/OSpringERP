@@ -2,7 +2,7 @@
 
 Owner: Kristern Lim Yu Xi. Copied from `use-case-description-template.md`.
 Spring entry point: main menu `4` (Invoicing & Payments), then the option shown.
-OSGi entry points: only `invoicing:list` so far; the other Gogo commands are a later stage.
+OSGi entry points: Gogo commands for UC-IVC-01 so far; the others are a later stage.
 
 Business rules were adapted from [deftERP](https://github.com/medbounaga/deftERP) (Apache License 2.0) and
 re-engineered as framework-independent components; no deftERP code was copied.
@@ -56,7 +56,7 @@ payment days.
 **Limitation:** ids and names typed by hand are not checked against Sales or Procurement, because Invoicing must not
 call those modules (no dependency cycles, see `docs/api-contracts.md`).
 **Includes / extends:** none
-**Spring entry point:** `InvoicingMenu` options 1-8 &nbsp;|&nbsp; **OSGi entry point:** `invoicing:list` (list only)
+**Spring entry point:** `InvoicingMenu` options 1-8 &nbsp;|&nbsp; **OSGi entry point:** `invoicing:list`, `invoices`, `bills`, `view`, `newinvoice`, `newbill`, `edit`, `cancel`
 
 ---
 
