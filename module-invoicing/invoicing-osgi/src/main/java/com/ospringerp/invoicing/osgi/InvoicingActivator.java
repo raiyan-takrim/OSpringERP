@@ -18,9 +18,8 @@ import org.osgi.framework.BundleContext;
 import org.osgi.framework.ServiceRegistration;
 
 /**
- * OSGi wiring for Invoicing: InvoicingService and {@code invoicing:list} are registered only while
- * AccountingService is available (via {@link RequiredServices}). Add new Gogo commands to the
- * {@code osgi.command.function} list below.
+ * OSGi wiring for Invoicing: InvoicingService and the {@code invoicing:*} commands are registered only while
+ * AccountingService is available (via {@link RequiredServices}).
  */
 public class InvoicingActivator implements BundleActivator, RequiredServices.Lifecycle {
 
@@ -61,7 +60,7 @@ public class InvoicingActivator implements BundleActivator, RequiredServices.Lif
 
         Dictionary<String, Object> cmdProps = new Hashtable<>();
         cmdProps.put("osgi.command.scope", "invoicing");
-        cmdProps.put("osgi.command.function", new String[] {"list"});
+        cmdProps.put("osgi.command.function", InvoicingCommands.FUNCTIONS);
         commandsRegistration = context.registerService(Object.class, new InvoicingCommands(service), cmdProps);
 
         System.out.println("[invoicing] InvoicingService registered");

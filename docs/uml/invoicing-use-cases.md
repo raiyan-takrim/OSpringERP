@@ -2,7 +2,7 @@
 
 Owner: Kristern Lim Yu Xi. Copied from `use-case-description-template.md`.
 Spring entry point: main menu `4` (Invoicing & Payments), then the option shown.
-OSGi entry points: only `invoicing:list` so far; the other Gogo commands are a later stage.
+OSGi entry points: the `invoicing:` Gogo commands named in each use case.
 
 Business rules were adapted from [deftERP](https://github.com/medbounaga/deftERP) (Apache License 2.0) and
 re-engineered as framework-independent components; no deftERP code was copied.
@@ -56,7 +56,7 @@ payment days.
 **Limitation:** ids and names typed by hand are not checked against Sales or Procurement, because Invoicing must not
 call those modules (no dependency cycles, see `docs/api-contracts.md`).
 **Includes / extends:** none
-**Spring entry point:** `InvoicingMenu` options 1-8 &nbsp;|&nbsp; **OSGi entry point:** `invoicing:list` (list only)
+**Spring entry point:** `InvoicingMenu` options 1-8 &nbsp;|&nbsp; **OSGi entry point:** `invoicing:list`, `invoices`, `bills`, `view`, `newinvoice`, `newbill`, `edit`, `cancel`
 
 ---
 
@@ -87,12 +87,12 @@ call those modules (no dependency cycles, see `docs/api-contracts.md`).
 
 - 2a. Unknown id: "Unknown invoice: INV-999".
 - 2b. Not DRAFT: "INV-001 is OPEN: only DRAFT invoices can be validated".
-- 3a. Accounting refuses the entry: its error is shown and the invoice stays DRAFT.
+- 3a. Accounting refuses the entry, e.g. its month is closed: its error is shown and the invoice stays DRAFT.
 
 **Business rules:** customer invoice = debit Accounts Receivable (1100), credit Sales Revenue (4000); vendor bill =
 debit Purchases (5000), credit Accounts Payable (2000); each invoice is posted once.
 **Includes / extends:** <<include>> Post journal entry (Accounting)
-**Spring entry point:** `InvoicingMenu` option 9 &nbsp;|&nbsp; **OSGi entry point:** none yet
+**Spring entry point:** `InvoicingMenu` option 9 &nbsp;|&nbsp; **OSGi entry point:** `invoicing:validate`
 
 ---
 
@@ -125,12 +125,12 @@ debit Purchases (5000), credit Accounts Payable (2000); each invoice is posted o
 - 3a. Wrong status: "INV-002 is PAID: only OPEN or PARTIALLY_PAID invoices can be paid".
 - 3b. Too much: "Payment RM 9,999.00 is more than the amount due RM 5,840.00".
 - 3c. Amount zero or negative, or date in the future or before the invoice date: error message.
-- 4a. Accounting refuses the entry: its error is shown and nothing is saved.
+- 4a. Accounting refuses the entry, e.g. its month is closed: its error is shown and nothing is saved.
 
 **Business rules:** customer payment = debit Cash at Bank (1000), credit Accounts Receivable (1100); vendor payment =
 debit Accounts Payable (2000), credit Cash at Bank (1000); no overpayment; payments are never changed or deleted.
 **Includes / extends:** <<include>> Post journal entry (Accounting)
-**Spring entry point:** `InvoicingMenu` options 10-11 &nbsp;|&nbsp; **OSGi entry point:** none yet
+**Spring entry point:** `InvoicingMenu` options 10-11 &nbsp;|&nbsp; **OSGi entry point:** `invoicing:pay`, `payments`
 
 ---
 
@@ -166,7 +166,7 @@ debit Accounts Payable (2000), credit Cash at Bank (1000); no overpayment; payme
 **Business rules:** due date = invoice date + days; new invoices use Net 30; changing the invoice date keeps the terms;
 terms are fixed once the invoice is validated.
 **Includes / extends:** none
-**Spring entry point:** `InvoicingMenu` option 12 &nbsp;|&nbsp; **OSGi entry point:** none yet
+**Spring entry point:** `InvoicingMenu` option 12 &nbsp;|&nbsp; **OSGi entry point:** `invoicing:terms`
 
 ---
 
@@ -201,7 +201,7 @@ terms are fixed once the invoice is validated.
 because the company owes that money itself.
 **Limitation:** sending is simulated: the message is shown on the console and recorded, not emailed.
 **Includes / extends:** none
-**Spring entry point:** `InvoicingMenu` options 13-15 &nbsp;|&nbsp; **OSGi entry point:** none yet
+**Spring entry point:** `InvoicingMenu` options 13-15 &nbsp;|&nbsp; **OSGi entry point:** `invoicing:overdue`, `remind`, `reminders`
 
 ---
 
@@ -234,4 +234,4 @@ because the company owes that money itself.
 **Business rules:** groups are not due, 1-30, 31-60, 61-90 and over 90 days overdue; only the amount still due counts;
 draft, cancelled and paid invoices are left out.
 **Includes / extends:** none
-**Spring entry point:** `InvoicingMenu` option 16 &nbsp;|&nbsp; **OSGi entry point:** none yet
+**Spring entry point:** `InvoicingMenu` option 16 &nbsp;|&nbsp; **OSGi entry point:** `invoicing:aging`

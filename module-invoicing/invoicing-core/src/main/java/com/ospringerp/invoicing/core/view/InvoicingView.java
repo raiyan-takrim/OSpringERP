@@ -43,6 +43,31 @@ public final class InvoicingView {
                 + "Amount due:   " + due(e) + "\n";
     }
 
+    /** One invoice or bill, with its payments if it has any. */
+    public static String detail(Invoice e, List<Payment> payments) {
+        return detail(e) + (payments.isEmpty() ? "" : payments(payments));
+    }
+
+    public static String created(Invoice e) {
+        return "Created " + e.id() + " (DRAFT).\n" + detail(e);
+    }
+
+    public static String updated(Invoice e) {
+        return "Updated " + e.id() + ".\n" + detail(e);
+    }
+
+    public static String termsSet(Invoice e) {
+        return "Updated " + e.id() + ". It is now due on " + e.dueDate() + ".\n" + detail(e);
+    }
+
+    public static String cancelled(Invoice e) {
+        return "Cancelled " + e.id() + ".\n";
+    }
+
+    public static String error(String message) {
+        return "ERROR: " + message + "\n";
+    }
+
     /** Validation result with its journal entry. */
     public static String validated(InvoicePosting posting) {
         Invoice e = posting.invoice();
@@ -102,6 +127,11 @@ public final class InvoicingView {
                     r.daysOverdue(), r.amountDue());
         }
         return "Reminders\n" + table.render();
+    }
+
+    /** The AR report, then the AP report. */
+    public static String aging(AgingReport receivable, AgingReport payable) {
+        return aging(receivable) + "\n" + aging(payable);
     }
 
     public static String aging(AgingReport report) {

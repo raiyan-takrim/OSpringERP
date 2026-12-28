@@ -6,14 +6,10 @@ import com.ospringerp.common.console.ModuleMenu;
 import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.invoicing.api.InvoiceType;
 import com.ospringerp.invoicing.api.InvoicingService;
-import com.ospringerp.invoicing.api.Payment;
-import com.ospringerp.invoicing.api.PaymentTerm;
+import com.ospringerp.invoicing.core.view.InvoicingInput;
 import com.ospringerp.invoicing.core.view.InvoicingView;
 import java.io.PrintStream;
-import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
-import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
@@ -80,15 +76,12 @@ public class InvoicingMenu implements ModuleMenu {
                     case 13 -> out.print(InvoicingView.overdue(service.listOverdueInvoices()));
                     case 14 -> out.print(InvoicingView.sentReminders(service.sendOverdueReminders()));
                     case 15 -> out.print(InvoicingView.reminders(service.listReminders()));
-                    case 16 -> {
-                        out.print(InvoicingView.aging(service.agingReport(InvoiceType.CUSTOMER_INVOICE)));
-                        out.println();
-                        out.print(InvoicingView.aging(service.agingReport(InvoiceType.VENDOR_BILL)));
-                    }
+                    case 16 -> out.print(InvoicingView.aging(service.agingReport(InvoiceType.CUSTOMER_INVOICE),
+                            service.agingReport(InvoiceType.VENDOR_BILL)));
                     default -> out.println("Unknown option.");
                 }
             } catch (IllegalArgumentException | IllegalStateException e) {
-                out.println("ERROR: " + e.getMessage());
+                out.print(InvoicingView.error(e.getMessage()));
             }
         }
     }
@@ -103,14 +96,8 @@ public class InvoicingMenu implements ModuleMenu {
             return;
         }
         service.findInvoice(id).ifPresentOrElse(
-                invoice -> {
-                    out.print(InvoicingView.detail(invoice));
-                    List<Payment> payments = service.listPayments(id);
-                    if (!payments.isEmpty()) {
-                        out.print(InvoicingView.payments(payments));
-                    }
-                },
-                () -> out.println("ERROR: Unknown invoice: " + id));
+                invoice -> out.print(InvoicingView.detail(invoice, service.listPayments(id))),
+                () -> out.print(InvoicingView.error("Unknown invoice: " + id)));
     }
 
     private void createCustomerInvoice(ConsoleInput in, PrintStream out) {
@@ -121,7 +108,8 @@ public class InvoicingMenu implements ModuleMenu {
         if (amount == null) {
             return;
         }
-        printCreated(service.createCustomerInvoice(orderId, customerId, name, parseAmount(amount)), out);
+        out.print(InvoicingView.created(
+                service.createCustomerInvoice(orderId, customerId, name, InvoicingInput.amount(amount))));
     }
 
     private void createVendorBill(ConsoleInput in, PrintStream out) {
@@ -132,12 +120,8 @@ public class InvoicingMenu implements ModuleMenu {
         if (amount == null) {
             return;
         }
-        printCreated(service.createVendorBill(orderId, vendorId, name, parseAmount(amount)), out);
-    }
-
-    private static void printCreated(Invoice invoice, PrintStream out) {
-        out.println("Created " + invoice.id() + " (DRAFT).");
-        out.print(InvoicingView.detail(invoice));
+        out.print(InvoicingView.created(
+                service.createVendorBill(orderId, vendorId, name, InvoicingInput.amount(amount))));
     }
 
     private void editInvoice(ConsoleInput in, PrintStream out) {
@@ -147,7 +131,7 @@ public class InvoicingMenu implements ModuleMenu {
         }
         Optional<Invoice> found = service.findInvoice(id);
         if (found.isEmpty()) {
-            out.println("ERROR: Unknown invoice: " + id);
+            out.print(InvoicingView.error("Unknown invoice: " + id));
             return;
         }
         Invoice current = found.get();
@@ -157,11 +141,9 @@ public class InvoicingMenu implements ModuleMenu {
         if (date == null) {
             return;
         }
-        Invoice updated = service.updateDraftInvoice(id,
-                amount.isEmpty() ? current.amount() : parseAmount(amount),
-                date.isEmpty() ? current.invoiceDate() : parseDate(date));
-        out.println("Updated " + updated.id() + ".");
-        out.print(InvoicingView.detail(updated));
+        out.print(InvoicingView.updated(service.updateDraftInvoice(id,
+                InvoicingInput.amount(amount, current.amount()),
+                InvoicingInput.date(date, current.invoiceDate()))));
     }
 
     private void cancelInvoice(ConsoleInput in, PrintStream out) {
@@ -169,7 +151,7 @@ public class InvoicingMenu implements ModuleMenu {
         if (id == null) {
             return;
         }
-        out.println("Cancelled " + service.cancelInvoice(id).id() + ".");
+        out.print(InvoicingView.cancelled(service.cancelInvoice(id)));
     }
 
     private void validateInvoice(ConsoleInput in, PrintStream out) {
@@ -187,7 +169,7 @@ public class InvoicingMenu implements ModuleMenu {
         }
         Optional<Invoice> found = service.findInvoice(id);
         if (found.isEmpty()) {
-            out.println("ERROR: Unknown invoice: " + id);
+            out.print(InvoicingView.error("Unknown invoice: " + id));
             return;
         }
         Money due = found.get().amountDue();
@@ -197,8 +179,8 @@ public class InvoicingMenu implements ModuleMenu {
             return;
         }
         out.print(InvoicingView.paid(service.registerPayment(id,
-                amount.isEmpty() ? due : parseAmount(amount),
-                date.isEmpty() ? LocalDate.now() : parseDate(date))));
+                InvoicingInput.amount(amount, due),
+                InvoicingInput.date(date, LocalDate.now()))));
     }
 
     private void setPaymentTerm(ConsoleInput in, PrintStream out) {
@@ -211,28 +193,7 @@ public class InvoicingMenu implements ModuleMenu {
         if (number == null) {
             return;
         }
-        PaymentTerm[] terms = PaymentTerm.values();
-        if (number < 1 || number > terms.length) {
-            throw new IllegalArgumentException("Unknown payment terms: " + number);
-        }
-        Invoice updated = service.setPaymentTerm(id, terms[number - 1]);
-        out.println("Updated " + updated.id() + ". It is now due on " + updated.dueDate() + ".");
-        out.print(InvoicingView.detail(updated));
-    }
-
-    /** Allows at most 2 decimals, because Money rounds silently. */
-    private static Money parseAmount(String text) {
-        if (!text.matches("-?\\d+(\\.\\d{1,2})?")) {
-            throw new IllegalArgumentException("Invalid amount: " + text + " (use a number such as 1250.00)");
-        }
-        return new Money(new BigDecimal(text));
-    }
-
-    private static LocalDate parseDate(String text) {
-        try {
-            return LocalDate.parse(text);
-        } catch (DateTimeParseException e) {
-            throw new IllegalArgumentException("Invalid date: " + text + " (use yyyy-mm-dd, e.g. 2026-12-15)");
-        }
+        out.print(InvoicingView.termsSet(
+                service.setPaymentTerm(id, InvoicingInput.paymentTerm(number.toString()))));
     }
 }
