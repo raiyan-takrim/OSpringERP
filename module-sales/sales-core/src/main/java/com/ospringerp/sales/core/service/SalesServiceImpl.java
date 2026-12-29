@@ -4,6 +4,7 @@ import com.ospringerp.common.IdGenerator;
 import com.ospringerp.common.Money;
 import com.ospringerp.inventory.api.DeliveryLine;
 import com.ospringerp.inventory.api.DeliveryOrder;
+import com.ospringerp.inventory.api.DeliveryStatus;
 import com.ospringerp.inventory.api.InventoryService;
 import com.ospringerp.inventory.api.Product;
 import com.ospringerp.inventory.api.ProductNotFoundException;
@@ -330,6 +331,17 @@ public class SalesServiceImpl implements SalesService {
         if (order.status() != OrderStatus.DELIVERED && order.status() != OrderStatus.INVOICED) {
             throw new IllegalStateException(order.id() + " is " + order.status()
                     + ": returns can only be processed for DELIVERED or INVOICED orders");
+        }
+        if (order.deliveryOrderId() != null) {
+            DeliveryOrder delivery = inventoryService.findDeliveryOrder(order.deliveryOrderId())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Delivery order " + order.deliveryOrderId() + " for " + order.id()
+                                    + " was not found: goods have not been delivered yet"));
+            if (delivery.status() != DeliveryStatus.DELIVERED) {
+                throw new IllegalStateException(order.id() + " cannot be returned because delivery order "
+                        + delivery.id() + " is " + delivery.status()
+                        + " (goods must be DELIVERED first)");
+            }
         }
         if (qty <= 0) {
             throw new IllegalArgumentException("Return quantity must be greater than 0 (was " + qty + ")");

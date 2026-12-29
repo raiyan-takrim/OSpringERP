@@ -172,12 +172,14 @@ public interface SalesService {
     // ------------------------------------------------------------------ UC-SAL-06: Sales returns
 
     /**
-     * UC-SAL-06: processes a customer return against a {@link OrderStatus#DELIVERED} or
-     * {@link OrderStatus#INVOICED} order and reverses the returned quantity back into Inventory stock
-     * via {@code InventoryService.receiveStock}.
+     * UC-SAL-06: processes a customer return against a delivered order ({@link OrderStatus#DELIVERED} or
+     * {@link OrderStatus#INVOICED}) and reverses the returned quantity back into Inventory stock
+     * via {@code InventoryService.receiveStock}. When the order has a linked delivery order, Inventory must
+     * report its status as {@link com.ospringerp.inventory.api.DeliveryStatus#DELIVERED}.
      *
      * @throws SalesOrderNotFoundException if orderId is unknown
-     * @throws IllegalStateException       if order is not DELIVERED or INVOICED
+     * @throws IllegalStateException       if order is not DELIVERED/INVOICED, or its linked delivery order
+     *                                     is not yet DELIVERED
      * @throws IllegalArgumentException    if product is not on the order, qty &lt;= 0, qty exceeds
      *                                     remaining returnable quantity, or reason is blank
      */

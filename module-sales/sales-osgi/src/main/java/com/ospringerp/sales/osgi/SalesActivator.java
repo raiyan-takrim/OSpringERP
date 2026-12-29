@@ -23,12 +23,12 @@ import org.osgi.framework.ServiceRegistration;
  * <ul>
  *   <li>{@link RequiredServices} (one ServiceTracker per interface) watches the registry for
  *       every service Sales needs ({@link InventoryService} and {@link InvoicingService});</li>
- *   <li>when they are ALL available, {@link SalesService} and {@code sales:list} / {@code sales:check}
+ *   <li>when they are ALL available, {@link SalesService} and all {@code sales:*} Gogo commands
  *       are registered;</li>
- *   <li>when ANY of them goes away (e.g. {@code stop <inventory id>}), they are unregistered again.</li>
+ *   <li>when ANY of them goes away (e.g. {@code stop <inventory id>}), they are unregistered again
+ *       while Sales's in-memory repositories survive until the services return.</li>
  * </ul>
  * Sales never sees another module's implementation: it only imports their {@code .api} packages.
- * Remaining Gogo commands for UC-SAL-01..06 will be added in the OSGi stage follow-up PR.
  */
 public class SalesActivator implements BundleActivator, RequiredServices.Lifecycle {
 
@@ -75,7 +75,7 @@ public class SalesActivator implements BundleActivator, RequiredServices.Lifecyc
 
         Dictionary<String, Object> cmdProps = new Hashtable<>();
         cmdProps.put("osgi.command.scope", "sales");
-        cmdProps.put("osgi.command.function", new String[] {"list", "check"});
+        cmdProps.put("osgi.command.function", SalesCommands.FUNCTIONS);
         commandsRegistration = context.registerService(Object.class, new SalesCommands(service), cmdProps);
 
         System.out.println("[sales] SalesService registered");
