@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentSkipListMap;
 
 /** Thread-safe in-memory store, ordered by product id. Data is lost when the program exits. */
-public class InMemoryProductRepository implements ProductRepository {
+public class InMemoryProductRepository implements Repository<Product> {
 
     private final Map<String, Product> products = new ConcurrentSkipListMap<>();
 
