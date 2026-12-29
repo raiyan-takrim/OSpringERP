@@ -2,7 +2,7 @@
 
 Owner: Abdul Rauf Hazim. Copied from `use-case-description-template.md`.
 Spring entry point: main menu `1` (Sales Order Management), then the option shown.
-OSGi entry points: only `sales:list` and `sales:check` so far; the other Gogo commands are a later stage.
+OSGi entry points: the `sales:` Gogo commands named in each use case.
 
 **Actors**
 
@@ -50,7 +50,7 @@ OSGi entry points: only `sales:list` and `sales:check` so far; the other Gogo co
 
 **Business rules:** Net total = `subtotal - round_half_up(subtotal * discountPercent / 100)`.
 **Includes / extends:** `<<include>>` Look up product (Inventory)
-**Spring entry point:** `SalesMenu` options 1–9 &nbsp;|&nbsp; **OSGi entry point:** `sales:list`, `sales:check` (other commands in later stage)
+**Spring entry point:** `SalesMenu` options 1–9 &nbsp;|&nbsp; **OSGi entry point:** `sales:list`, `view`, `customers`, `addcustomer`, `create`, `edit`, `delete`, `cancel`, `check`
 
 ---
 
@@ -87,7 +87,7 @@ OSGi entry points: only `sales:list` and `sales:check` so far; the other Gogo co
 
 **Business rules:** Every line reserves as much stock as is available in Inventory; any remaining quantity becomes a back order (`DeliveryStatus.WAITING`).
 **Includes / extends:** `<<include>>` Check customer credit limit on confirmation (UC-SAL-03)
-**Spring entry point:** `SalesMenu` option 11 &nbsp;|&nbsp; **OSGi entry point:** none yet (later stage)
+**Spring entry point:** `SalesMenu` option 11 &nbsp;|&nbsp; **OSGi entry point:** `sales:confirm`
 
 ---
 
@@ -121,7 +121,7 @@ OSGi entry points: only `sales:list` and `sales:check` so far; the other Gogo co
 
 **Business rules:** Uses discounted net order total (`order.total()`), not pre-discount subtotal.
 **Includes / extends:** Included by UC-SAL-02
-**Spring entry point:** `SalesMenu` option 10 &nbsp;|&nbsp; **OSGi entry point:** none yet (later stage)
+**Spring entry point:** `SalesMenu` option 10 &nbsp;|&nbsp; **OSGi entry point:** `sales:credit`
 
 ---
 
@@ -155,7 +155,7 @@ OSGi entry points: only `sales:list` and `sales:check` so far; the other Gogo co
 
 **Business rules:** Passes customer id + snapshot of customer name so Invoicing never calls Sales back (acyclic architecture).
 **Includes / extends:** -
-**Spring entry point:** `SalesMenu` option 12 &nbsp;|&nbsp; **OSGi entry point:** none yet (later stage)
+**Spring entry point:** `SalesMenu` option 12 &nbsp;|&nbsp; **OSGi entry point:** `sales:invoice`
 
 ---
 
@@ -189,7 +189,7 @@ OSGi entry points: only `sales:list` and `sales:check` so far; the other Gogo co
 
 **Business rules:** Threshold = `10.00%`; maximum discount = `50.00%`. Re-applying a discount resets any prior decision.
 **Includes / extends:** `<<extend>>` Confirm sales order (UC-SAL-02)
-**Spring entry point:** `SalesMenu` options 13–16 &nbsp;|&nbsp; **OSGi entry point:** none yet (later stage)
+**Spring entry point:** `SalesMenu` options 13–16 &nbsp;|&nbsp; **OSGi entry point:** `sales:discount`, `discounts`, `approvediscount`, `rejectdiscount`
 
 ---
 
@@ -225,4 +225,4 @@ OSGi entry points: only `sales:list` and `sales:check` so far; the other Gogo co
 
 **Business rules:** Cumulative partial returns across multiple calls cannot exceed the original ordered quantity; refunds reflect any order-level discount.
 **Includes / extends:** -
-**Spring entry point:** `SalesMenu` options 17–18 &nbsp;|&nbsp; **OSGi entry point:** none yet (later stage)
+**Spring entry point:** `SalesMenu` options 17–18 &nbsp;|&nbsp; **OSGi entry point:** `sales:returnitem`, `returns`
