@@ -37,7 +37,7 @@ public class InventoryActivator implements BundleActivator {
 
         Dictionary<String, Object> cmdProps = new Hashtable<>();
         cmdProps.put("osgi.command.scope", "inventory");
-        cmdProps.put("osgi.command.function", new String[] {"products", "lowstock", "reserve"});
+        cmdProps.put("osgi.command.function", new String[] {"products", "productAdd", "productUpdate", "categories", "categoryAdd", "categoryUpdate", "measurements", "measurementAdd", "measurementUpdate", "stockMovements", "deliveryOrders", "adjustStock", "lowstock", "reserve"});
         commandsRegistration = context.registerService(Object.class, new InventoryCommands(service), cmdProps);
 
         System.out.println("[inventory] InventoryService registered");
