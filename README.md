@@ -27,7 +27,7 @@ Only a thin wiring layer differs (`*-spring` vs `*-osgi`). That is the component
 | # | Module | Owner | Folder | Status |
 |---|---|---|---|---|
 | 1 | Sales Order Management | Abdul Rauf Hazim | `module-sales` | Example: list orders, customers, `canFulfil` (calls Inventory) |
-| 2 | Procurement Management | Alysha Hannani | `module-procurement` | Placeholder (`listPurchaseOrders`) + vendors |
+| 2 | Procurement Management | Alysha Hannani | `module-procurement` | **Done**: all 6 use cases in Spring and OSGi (purchase orders, receiving, vendor bills, requisitions, low-stock re-order, vendor ratings) |
 | 3 | Inventory & Warehouse Management | Goh Haw Yee | `module-inventory` | **Template**: products, low-stock alerts, reserve stock + delivery-order contract |
 | 4 | Invoicing & Payments | Kristern Lim Yu Xi | `module-invoicing` | Placeholder (`listInvoices`) + working invoice-creation contract |
 | 5 | Accounting & Financial Reporting | Md. Raiyan Takrim | `module-accounting` | Placeholder (`listAccounts`) + working journal-posting contract |
@@ -100,7 +100,8 @@ At the `g!` prompt:
 | `inventory:reserve P-001 5` | reserve 5 units |
 | `sales:list` | sales orders |
 | `sales:check P-005 4` | can 4 dining tables be delivered? (asks Inventory: "CANNOT fulfil, short by 1") |
-| `procurement:list`, `invoicing:list`, `accounting:list` | placeholder lists |
+| `procurement:usage` | all Procurement commands with examples, e.g. `procurement:create V-001 P-001 10`, `procurement:receive PO-005`, `procurement:reorder` |
+| `invoicing:list`, `accounting:list` | placeholder lists |
 | `inspect cap service 15` | services registered by a bundle (here Sales; use the id from `lb`) |
 | `help` | all commands |
 | `stop 0` | shut down (or Ctrl+Z then Enter on Windows, Ctrl+D on macOS/Linux) |

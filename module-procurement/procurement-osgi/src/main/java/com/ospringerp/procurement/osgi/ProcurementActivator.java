@@ -21,9 +21,9 @@ import org.osgi.framework.BundleContext;
 import org.osgi.framework.ServiceRegistration;
 
 /**
- * OSGi wiring for Procurement: ProcurementService and {@code procurement:list} are registered only while
+ * OSGi wiring for Procurement: ProcurementService and the {@code procurement:*} Gogo commands are registered only while
  * BOTH InventoryService and InvoicingService are available (via {@link RequiredServices}).
- * Add new Gogo commands to the {@code osgi.command.function} list below.
+ * Gogo command names come from {@link ProcurementCommands#FUNCTIONS}.
  */
 public class ProcurementActivator implements BundleActivator, RequiredServices.Lifecycle {
 
@@ -66,7 +66,7 @@ public class ProcurementActivator implements BundleActivator, RequiredServices.L
 
         Dictionary<String, Object> cmdProps = new Hashtable<>();
         cmdProps.put("osgi.command.scope", "procurement");
-        cmdProps.put("osgi.command.function", new String[] {"list"});
+        cmdProps.put("osgi.command.function", ProcurementCommands.FUNCTIONS);
         commandsRegistration = context.registerService(Object.class, new ProcurementCommands(service), cmdProps);
 
         System.out.println("[procurement] ProcurementService registered");

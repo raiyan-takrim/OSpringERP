@@ -2,7 +2,6 @@ package com.ospringerp.procurement.spring;
 
 import com.ospringerp.common.console.ConsoleInput;
 import com.ospringerp.common.console.ModuleMenu;
-import com.ospringerp.invoicing.api.Invoice;
 import com.ospringerp.procurement.api.ProcurementService;
 import com.ospringerp.procurement.api.PurchaseOrder;
 import com.ospringerp.procurement.api.PurchaseOrderItem;
@@ -83,8 +82,8 @@ public class ProcurementMenu implements ModuleMenu {
                     case 16 -> out.print(ProcurementView.vendors(service.listVendors(), service.listSupplierPrices()));
                     default -> out.println("Unknown option.");
                 }
-            } catch (IllegalArgumentException | IllegalStateException e) {
-                out.println("ERROR: " + e.getMessage());
+            } catch (RuntimeException e) { // same as the Gogo commands: any rejected action prints ERROR
+                out.print(ProcurementView.error(e.getMessage()));
             }
         }
     }
@@ -94,12 +93,8 @@ public class ProcurementMenu implements ModuleMenu {
         if (id == null) {
             return;
         }
-        service.findPurchaseOrder(id).ifPresentOrElse(
-                po -> {
-                    out.print(ProcurementView.detail(po, service.listVendors()));
-                    service.findVendorBill(po.id()).ifPresent(bill -> out.print(ProcurementView.vendorBill(bill)));
-                },
-                () -> out.println("ERROR: Unknown purchase order: " + id));
+        out.print(ProcurementView.purchaseOrder(id, service.findPurchaseOrder(id), service.findVendorBill(id),
+                service.listVendors()));
     }
 
     private void createPurchaseOrder(ConsoleInput in, PrintStream out) {
@@ -123,8 +118,7 @@ public class ProcurementMenu implements ModuleMenu {
             items.add(new PurchaseOrderItem(productId, qty));
         }
         PurchaseOrder po = service.createPurchaseOrder(vendorId, items);
-        out.println("Created " + po.id() + " (DRAFT).");
-        out.print(ProcurementView.detail(po, service.listVendors()));
+        out.print(ProcurementView.created(po, service.listVendors()));
     }
 
     private void editPurchaseOrder(ConsoleInput in, PrintStream out) {
@@ -135,8 +129,7 @@ public class ProcurementMenu implements ModuleMenu {
             return;
         }
         PurchaseOrder po = service.setLineQuantity(id, productId, qty);
-        out.println("Updated " + po.id() + ".");
-        out.print(ProcurementView.detail(po, service.listVendors()));
+        out.print(ProcurementView.updated(po, service.listVendors()));
     }
 
     private void deletePurchaseOrder(ConsoleInput in, PrintStream out) {
@@ -145,7 +138,7 @@ public class ProcurementMenu implements ModuleMenu {
             return;
         }
         service.deletePurchaseOrder(id);
-        out.println("Deleted " + id + ".");
+        out.print(ProcurementView.deleted(id));
     }
 
     private void confirmPurchaseOrder(ConsoleInput in, PrintStream out) {
@@ -153,8 +146,7 @@ public class ProcurementMenu implements ModuleMenu {
         if (id == null) {
             return;
         }
-        PurchaseOrder po = service.confirmPurchaseOrder(id);
-        out.println("Confirmed " + po.id() + ". Expected delivery: " + po.expectedDate() + ".");
+        out.print(ProcurementView.confirmed(service.confirmPurchaseOrder(id)));
     }
 
     private void receiveGoods(ConsoleInput in, PrintStream out) {
@@ -176,8 +168,7 @@ public class ProcurementMenu implements ModuleMenu {
             }
             po = service.receiveGoods(id, productId, qty);
         }
-        out.println("Goods received; stock updated. " + po.id() + " is now " + po.status() + ".");
-        out.print(ProcurementView.detail(po, service.listVendors()));
+        out.print(ProcurementView.received(po, service.listVendors()));
     }
 
     private void createVendorBill(ConsoleInput in, PrintStream out) {
@@ -185,9 +176,7 @@ public class ProcurementMenu implements ModuleMenu {
         if (id == null) {
             return;
         }
-        Invoice bill = service.createVendorBill(id);
-        out.println("Created vendor bill " + bill.id() + " in Invoicing. " + id + " is now BILLED.");
-        out.print(ProcurementView.vendorBill(bill));
+        out.print(ProcurementView.billed(id, service.createVendorBill(id)));
     }
 
     private void submitRequisition(ConsoleInput in, PrintStream out) {
@@ -198,8 +187,7 @@ public class ProcurementMenu implements ModuleMenu {
         if (reason == null) {
             return;
         }
-        PurchaseRequisition requisition = service.submitRequisition(productId, qty, requestedBy, reason);
-        out.println("Submitted " + requisition.id() + " for approval.");
+        out.print(ProcurementView.submitted(service.submitRequisition(productId, qty, requestedBy, reason)));
     }
 
     private void approveRequisition(ConsoleInput in, PrintStream out) {
@@ -209,10 +197,8 @@ public class ProcurementMenu implements ModuleMenu {
             return;
         }
         PurchaseRequisition requisition = service.approveRequisition(id, approver);
-        out.println("Approved " + requisition.id() + ". Draft purchase order " + requisition.purchaseOrderId()
-                + " created.");
-        service.findPurchaseOrder(requisition.purchaseOrderId())
-                .ifPresent(po -> out.print(ProcurementView.detail(po, service.listVendors())));
+        out.print(ProcurementView.approved(requisition, service.findPurchaseOrder(requisition.purchaseOrderId()),
+                service.listVendors()));
     }
 
     private void rejectRequisition(ConsoleInput in, PrintStream out) {
@@ -222,8 +208,7 @@ public class ProcurementMenu implements ModuleMenu {
         if (reason == null) {
             return;
         }
-        PurchaseRequisition requisition = service.rejectRequisition(id, rejecter, reason);
-        out.println("Rejected " + requisition.id() + ".");
+        out.print(ProcurementView.rejected(service.rejectRequisition(id, rejecter, reason)));
     }
 
     private void cancelPurchaseOrder(ConsoleInput in, PrintStream out) {
@@ -231,7 +216,6 @@ public class ProcurementMenu implements ModuleMenu {
         if (id == null) {
             return;
         }
-        PurchaseOrder po = service.cancelPurchaseOrder(id);
-        out.println("Cancelled " + po.id() + ".");
+        out.print(ProcurementView.cancelled(service.cancelPurchaseOrder(id)));
     }
 }
